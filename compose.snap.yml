@@ -1,0 +1,21 @@
+# Spock Snap Docker workaround; apply after compose.production.yml.
+# Docker must enter docker-default before NNP is set (Snap AppArmor LP#1908448).
+# Each workload and health probe sets NNP before starting application code.
+# docker exec bypasses entrypoint: prefix administrative execs with setpriv too.
+# No host policy changes. Independent security review is still required.
+services:
+  migrate:
+    security_opt: !override [no-new-privileges:false]
+    entrypoint: [setpriv, --no-new-privs, --]
+  api:
+    security_opt: !override [no-new-privileges:false]
+    entrypoint: [setpriv, --no-new-privs, --]
+    command: [uvicorn, "app.main:app", --host, "0.0.0.0", --port, "8000", --no-access-log, --limit-concurrency, "32"]
+    healthcheck:
+      test: [CMD, setpriv, --no-new-privs, --, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready',timeout=3)"]
+  ui:
+    security_opt: !override [no-new-privileges:false]
+    entrypoint: [/bin/busybox, setpriv, --no-new-privs, /docker-entrypoint.sh]
+    command: [nginx, -g, "daemon off;"]
+    healthcheck:
+      test: [CMD, /bin/busybox, setpriv, --no-new-privs, wget, --no-check-certificate, -q, -O, /dev/null, "https://127.0.0.1:8443/"]

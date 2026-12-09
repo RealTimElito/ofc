@@ -1,0 +1,9 @@
+{
+  "source": "recovery-rehearsal3.json",
+  "probe": {
+    "destination": "https://1.1.1.1",
+    "exit": 0,
+    "reachable": true,
+    "credentials_sent": false
+  }
+}

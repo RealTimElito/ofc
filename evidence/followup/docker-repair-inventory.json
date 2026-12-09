@@ -1,0 +1,503 @@
+{
+  "version": {
+    "Client": {
+      "Platform": {
+        "Name": "Docker Engine - Community"
+      },
+      "Version": "28.5.1",
+      "ApiVersion": "1.51",
+      "DefaultAPIVersion": "1.51",
+      "GitCommit": "e180ab8",
+      "GoVersion": "go1.24.8",
+      "Os": "linux",
+      "Arch": "amd64",
+      "BuildTime": "Wed Oct  8 12:17:13 2025",
+      "Context": "default"
+    },
+    "Server": {
+      "Platform": {
+        "Name": ""
+      },
+      "Components": [
+        {
+          "Name": "Engine",
+          "Version": "29.8.0",
+          "Details": {
+            "ApiVersion": "1.56",
+            "Arch": "amd64",
+            "BuildTime": "Wed Sep 23 15:26:53 2026",
+            "Experimental": "false",
+            "GitCommit": "3ce5872",
+            "GoVersion": "go1.26.8",
+            "KernelVersion": "6.17.0-41-generic",
+            "MinAPIVersion": "1.40",
+            "Module": "github.com/moby/moby/v2",
+            "ModuleVersion": "v2.0.0-beta.23+dirty",
+            "Os": "linux"
+          }
+        },
+        {
+          "Name": "containerd",
+          "Version": "v2.3.4",
+          "Details": {
+            "GitCommit": "db8809540e1a7a9da5d518876894933ff55692ab"
+          }
+        },
+        {
+          "Name": "runc",
+          "Version": "1.5.1",
+          "Details": {
+            "GitCommit": ""
+          }
+        },
+        {
+          "Name": "docker-init",
+          "Version": "0.19.0",
+          "Details": {
+            "GitCommit": "de40ad0"
+          }
+        }
+      ],
+      "Version": "29.8.0",
+      "ApiVersion": "1.56",
+      "MinAPIVersion": "1.40",
+      "GitCommit": "3ce5872",
+      "GoVersion": "go1.26.8",
+      "Os": "linux",
+      "Arch": "amd64",
+      "KernelVersion": "6.17.0-41-generic",
+      "BuildTime": "2026-09-23T15:26:53.000000000+00:00"
+    }
+  },
+  "docker_root": "/var/snap/docker/common/var-lib-docker",
+  "containers_excluding_trials": [
+    {
+      "name": "/buildx_buildkit_upbeat_bassi0",
+      "image": "moby/buildkit:buildx-stable-1",
+      "image_id": "sha256:d0ff8587a88d8adf2744704927bc567a23f4e8a1f4e732b579d673623a8a0fb2",
+      "state": "running",
+      "restart": {
+        "MaximumRetryCount": 0,
+        "Name": "unless-stopped"
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "source": "/var/snap/docker/common/var-lib-docker/volumes/buildx_buildkit_upbeat_bassi0_state/_data",
+          "destination": "/var/lib/buildkit",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/spockify-router-1",
+      "image": "spockify-router:local",
+      "image_id": "sha256:52d1997bc419609f1e3372da20b217b862bd6bf6b37bf631fafab5ff890c7280",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {
+        "4100/tcp": [
+          {
+            "HostIp": "",
+            "HostPort": "4100"
+          }
+        ]
+      },
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/agentHub/config/orchestrator-prompt.md",
+          "destination": "/config/orchestrator-prompt.md",
+          "rw": false
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/agentHub/docker/routing-rules.json",
+          "destination": "/config/routing-rules.json",
+          "rw": false
+        }
+      ]
+    },
+    {
+      "name": "/spockify-litellm-1",
+      "image": "ghcr.io/berriai/litellm:main-v1.79.3-stable",
+      "image_id": "sha256:256168aa8b7275d39b59bd4ce8d155c8a3d6c35b6c347bb513d45362f3e55579",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {
+        "4000/tcp": [
+          {
+            "HostIp": "",
+            "HostPort": "4000"
+          }
+        ]
+      },
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/agentHub/docker/litellm.yaml",
+          "destination": "/app/config.yaml",
+          "rw": false
+        }
+      ]
+    },
+    {
+      "name": "/spockify-openwebui-1",
+      "image": "spockify-openwebui:local",
+      "image_id": "sha256:dae362a836656ecbc4f3234c0ecc2365802345d5d0de8183befe344b3daf1b69",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {
+        "8080/tcp": [
+          {
+            "HostIp": "",
+            "HostPort": "3080"
+          }
+        ]
+      },
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/agentHub/data/spockify/openwebui",
+          "destination": "/app/backend/data",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/spockify-ollama-1",
+      "image": "docker.io/ollama/ollama:latest",
+      "image_id": "sha256:2a5d0462221131b2313d838e99c30cf4190a5207236f065b246acd11ae718e85",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/agentHub/data/spockify/ollama",
+          "destination": "/root/.ollama",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/spockify-postgres-1",
+      "image": "postgres:17-alpine",
+      "image_id": "sha256:1bea307dfb3ee30541a7acf7de14b58bcd6948da98e5d31a04c627c4d35ec64b",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/agentHub/docker/postgres-init",
+          "destination": "/docker-entrypoint-initdb.d",
+          "rw": false
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/agentHub/data/spockify/postgres",
+          "destination": "/var/lib/postgresql/data",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/spockify-searxng-1",
+      "image": "docker.io/searxng/searxng:latest",
+      "image_id": "sha256:74b18f77228c330c12f188396f03fca85fad9f4fdc83178606910688b959998c",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "source": "/var/snap/docker/common/var-lib-docker/volumes/2d6b9eb11e819759e52c1befecb64f2cc63218630f1e4befb8bab8ec54b29d45/_data",
+          "destination": "/etc/searxng",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/agentHub/docker/searxng-settings.yml",
+          "destination": "/etc/searxng/settings.yml",
+          "rw": false
+        },
+        {
+          "type": "volume",
+          "source": "/var/snap/docker/common/var-lib-docker/volumes/d6556c787b2b4bb93cf77b562f7e1ea7a6b80bc5f19120382bda1cd43f6f8321/_data",
+          "destination": "/var/cache/searxng",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/filestash",
+      "image": "machines/filestash:latest",
+      "image_id": "sha256:d06df87ec5d98f0ad2f1d0dc0de2fb8ee52886d31882726c77bc3fb6ae807853",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "source": "/var/snap/docker/common/var-lib-docker/volumes/filestash_filestash_state/_data",
+          "destination": "/app/data/state",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/curioplexus-executor",
+      "image": "docker-executor",
+      "image_id": "sha256:baaae028e91ed92ee6581119bda7ee2a54667db243124e87d754d09a4b7df82d",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {
+        "8080/tcp": [
+          {
+            "HostIp": "",
+            "HostPort": "8080"
+          }
+        ]
+      },
+      "mounts": []
+    },
+    {
+      "name": "/fmvshare",
+      "image": "sigoden/dufs",
+      "image_id": "sha256:c1797fc2811525e275caa5f57f73984ac8dd094376cb62d8d3ba4fa45ffc1481",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/safer-sharing",
+          "destination": "/data",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/fmvshare-https",
+      "image": "sigoden/dufs",
+      "image_id": "sha256:c1797fc2811525e275caa5f57f73984ac8dd094376cb62d8d3ba4fa45ffc1481",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/safer-sharing",
+          "destination": "/data",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/.fmvshare/tls",
+          "destination": "/tls",
+          "rw": false
+        }
+      ]
+    },
+    {
+      "name": "/fmvshare-user",
+      "image": "sigoden/dufs",
+      "image_id": "sha256:c1797fc2811525e275caa5f57f73984ac8dd094376cb62d8d3ba4fa45ffc1481",
+      "state": "running",
+      "restart": {
+        "Name": "unless-stopped",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/safer-sharing/fmvshare",
+          "destination": "/data",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/misp-docker-misp-core-1",
+      "image": "ghcr.io/misp/misp-docker/misp-core:latest",
+      "image_id": "sha256:0e1d192decc981065989be627c3c98020ed4cd52605cf8f2c7c7b4b137429c9d",
+      "state": "running",
+      "restart": {
+        "Name": "always",
+        "MaximumRetryCount": 0
+      },
+      "ports": {
+        "443/tcp": [
+          {
+            "HostIp": "",
+            "HostPort": "9002"
+          }
+        ],
+        "80/tcp": [
+          {
+            "HostIp": "",
+            "HostPort": "9001"
+          }
+        ]
+      },
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/ssl",
+          "destination": "/etc/nginx/certs",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/gnupg",
+          "destination": "/var/www/MISP/.gnupg",
+          "rw": true
+        },
+        {
+          "type": "volume",
+          "source": "/var/snap/docker/common/var-lib-docker/volumes/misp-docker_misp_guard_ca/_data",
+          "destination": "/usr/local/share/ca-certificates/misp_guard",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/configs",
+          "destination": "/var/www/MISP/app/Config",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/files",
+          "destination": "/var/www/MISP/app/files",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/logs",
+          "destination": "/var/www/MISP/app/tmp/logs",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/misp-docker-misp-modules-1",
+      "image": "ghcr.io/misp/misp-docker/misp-modules:latest",
+      "image_id": "sha256:29ca8d50ffdd9093c7c73014bbd5686516f634331e414944e7ff6065a8833dbb",
+      "state": "running",
+      "restart": {
+        "Name": "always",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/custom/action_mod",
+          "destination": "/custom/action_mod",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/custom/expansion",
+          "destination": "/custom/expansion",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/custom/export_mod",
+          "destination": "/custom/export_mod",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "source": "/home/tim/misp-docker/custom/import_mod",
+          "destination": "/custom/import_mod",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/misp-docker-redis-1",
+      "image": "valkey/valkey:7.2",
+      "image_id": "sha256:85c36987449122b88d05c207e8d868d1c5df06d55dc4555222ec97cc284033bb",
+      "state": "running",
+      "restart": {
+        "Name": "always",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "source": "/var/snap/docker/common/var-lib-docker/volumes/misp-docker_cache_data/_data",
+          "destination": "/data",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/misp-docker-db-1",
+      "image": "mariadb:10.11",
+      "image_id": "sha256:0de28f4a7096185622ff90f3fd2bd7a31b91db1413c59218da49586a2ada84f6",
+      "state": "running",
+      "restart": {
+        "Name": "always",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": [
+        {
+          "type": "volume",
+          "source": "/var/snap/docker/common/var-lib-docker/volumes/misp-docker_mysql_data/_data",
+          "destination": "/var/lib/mysql",
+          "rw": true
+        }
+      ]
+    },
+    {
+      "name": "/misp-docker-mail-1",
+      "image": "ghcr.io/egos-tech/smtp:1.1.3",
+      "image_id": "sha256:e39cc08481926870d91c38623cb1ff96e4945d97f4917db90a888a92783bdc5b",
+      "state": "running",
+      "restart": {
+        "Name": "always",
+        "MaximumRetryCount": 0
+      },
+      "ports": {},
+      "mounts": []
+    }
+  ]
+}

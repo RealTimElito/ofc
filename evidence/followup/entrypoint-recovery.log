@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/mnt/8TB1/tim/gigglebyte/ofc-qualification/scripts/deployment_trial.py", line 583, in <module>
+    
+  File "/mnt/8TB1/tim/gigglebyte/ofc-qualification/scripts/deployment_trial.py", line 383, in main
+    "errors": 0,
+       ^^^^^^^^^^
+AssertionError

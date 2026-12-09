@@ -32,20 +32,40 @@ def main():
         action="store_true",
         help="Diagnostic only when the host cannot start no-new-privileges containers; does not qualify production",
     )
+    parser.add_argument("--snap-entrypoint-nnp", action="store_true")
+    parser.add_argument("--extended-recovery", action="store_true")
+    parser.add_argument("--previous-api-image")
+    parser.add_argument("--previous-ui-image")
+    parser.add_argument("--bind-address", default="127.0.0.1")
+    parser.add_argument("--lan-probe-host", help="SSH host on the intended client LAN")
+    parser.add_argument("--trial-root", type=Path, default=Path.home() / "ofc-qualification-trials")
+    parser.add_argument("--backup-root", type=Path, default=Path.home() / "ofc-recovery-vault")
     args = parser.parse_args()
+    if args.snap_entrypoint_nnp and args.diagnostic_without_nnp:
+        parser.error("Entrypoint NNP cannot combine with the diagnostic override")
+    runtime_root = "/data"
+    source_root = "/sources"
     started = time.monotonic()
     result = {
         "host": socket.gethostname(),
         "machine": platform.machine(),
         "model": "synthetic-fixture",
         "real_model": False,
-        "targets": "PROVISIONAL: 2 simultaneous jobs, 2 readers, burst 20; API p95 <2s; recovery <60s; snapshot RPO 0 committed transactions",
+        "targets": "Legacy diagnostic envelope, not the accepted production workload (see OPERATOR_DECISIONS.md): 2 simultaneous jobs, 2 readers, burst 20; API p95 <2s; recovery <60s; snapshot RPO 0 committed transactions",
         "status": "failed",
-        "production_security_profile": not args.diagnostic_without_nnp,
+        "production_security_profile": not (
+            args.diagnostic_without_nnp or args.snap_entrypoint_nnp
+        ),
+        "effective_workload_nnp_required": not args.diagnostic_without_nnp,
     }
-    trial_root = Path.home() / "ofc-qualification-trials"
+    trial_root = args.trial_root
+    args.backup_root.mkdir(parents=True, exist_ok=True, mode=0o700)
     trial_root.mkdir(exist_ok=True, mode=0o700)
-    with tempfile.TemporaryDirectory(prefix="ofc-qualification-", dir=trial_root) as name:
+    with (
+        tempfile.TemporaryDirectory(prefix="ofc-qualification-", dir=trial_root) as name,
+        tempfile.TemporaryDirectory(prefix="ofc-vault-", dir=args.backup_root) as vault_name,
+    ):
+        vault = Path(vault_name)
         scratch = Path(name)
         for directory in ("data", "sources", "tls", "backups"):
             (scratch / directory).mkdir()
@@ -74,7 +94,7 @@ def main():
                 "-subj",
                 "/CN=localhost",
                 "-addext",
-                "subjectAltName=IP:127.0.0.1,DNS:localhost",
+                f"subjectAltName=IP:127.0.0.1,IP:{args.bind_address},DNS:localhost",
                 "-keyout",
                 str(scratch / "tls/server.key"),
                 "-out",
@@ -84,13 +104,13 @@ def main():
             capture_output=True,
         )
         (scratch / "production.env").write_text(
-            f"OFC_CORS_ORIGINS=https://127.0.0.1:{port}\nLLM_BASE_URL=http://stub:8081/v1\nOFC_ALLOWED_LLM_URLS=http://stub:8081/v1\nLLM_MODEL=synthetic-fixture\nOFC_SQLITE_ROOTS=/sources\nLLM_MAX_TOKENS=1024\n"
+            f"OFC_CORS_ORIGINS=https://{args.bind_address}:{port}\nLLM_BASE_URL=http://stub:8081/v1\nOFC_ALLOWED_LLM_URLS=http://stub:8081/v1\nLLM_MODEL=synthetic-fixture\nOFC_SQLITE_ROOTS=/sources\nLLM_MAX_TOKENS=1024\n"
         )
         override = scratch / "trial.yml"
         override.write_text(f"""services:
   api:
     volumes:
-      - {scratch}/backups:/backup
+      - {vault}:/backup
       - {scratch}/backup-key:/run/secrets/backup-key:ro
   stub:
     image: {args.api_image}
@@ -123,7 +143,7 @@ def main():
             "OFC_TLS_DIR": str(scratch / "tls"),
             "OFC_ENV_FILE": str(scratch / "production.env"),
             "OFC_HTTPS_PORT": str(port),
-            "OFC_BIND_ADDRESS": "127.0.0.1",
+            "OFC_BIND_ADDRESS": args.bind_address,
         }
         project = "ofc-trial-" + secrets.token_hex(4)
         base = [
@@ -137,7 +157,21 @@ def main():
             str(override),
         ]
 
+        if args.snap_entrypoint_nnp:
+            # Apply trial mounts last.
+            base = base[:-2] + ["-f", str(ROOT / "compose.snap.yml"), "-f", str(override)]
+        result["snap_entrypoint_nnp"] = args.snap_entrypoint_nnp
+        result["backup_location"] = {
+            "data_root": str(scratch),
+            "backup_root": str(vault),
+            "separate_filesystem": scratch.stat().st_dev != vault.stat().st_dev,
+        }
+
         def compose(*cmd, check=True):
+            if args.snap_entrypoint_nnp and len(cmd) >= 4 and cmd[:3] == ("exec", "-T", "api"):
+                cmd = (*cmd[:3], "setpriv", "--no-new-privs", "--", *cmd[3:])
+            if args.snap_entrypoint_nnp and len(cmd) >= 4 and cmd[:3] == ("exec", "-T", "ui"):
+                cmd = (*cmd[:3], "/bin/busybox", "setpriv", "--no-new-privs", *cmd[3:])
             p = subprocess.run(base + list(cmd), env=env, capture_output=True, text=True)
             if check and p.returncode:
                 raise RuntimeError("Compose " + str(cmd) + " failed: " + p.stderr[-3000:])
@@ -147,6 +181,7 @@ def main():
 from pathlib import Path
 for p in Path('/trial').iterdir():
  if p.name in ('data','sources','backups','key','backup-key'):os.chown(p,10001,10001)
+for p in Path('/trial/sources').iterdir():os.chown(p,10001,10001)
 for p in Path('/trial/tls').iterdir():os.chown(p,101,101);p.chmod(0o444)
 """
         subprocess.run(
@@ -168,6 +203,25 @@ for p in Path('/trial/tls').iterdir():os.chown(p,101,101);p.chmod(0o444)
             check=True,
             capture_output=True,
         )
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--network",
+                "none",
+                "--user",
+                "0",
+                "-v",
+                f"{vault}:/vault",
+                args.api_image,
+                "python",
+                "-c",
+                "import os;os.chown('/vault',10001,10001)",
+            ],
+            check=True,
+            capture_output=True,
+        )
         try:
             compose("--profile", "maintenance", "run", "--rm", "-T", "migrate")
             compose("--profile", "maintenance", "run", "--rm", "-T", "migrate")
@@ -177,13 +231,28 @@ from app.models import User,Project,Membership
 from app.auth import hasher
 with Session(get_engine()) as db:
  db.add(Project(id=2,name='Synthetic'))
- for i,name in enumerate(('admin','author','reviewer'),1):db.add(User(id=i,username=name,password_hash=hasher.hash('synthetic-password-'+name),admin=name=='admin'))
+ db.add(Project(id=3,name='Unrelated synthetic'))
+ for i,name in enumerate(('admin','author','reviewer','outsider'),1):db.add(User(id=i,username=name,password_hash=hasher.hash('synthetic-password-'+name),admin=name=='admin'))
  db.commit()
  for i,role in ((2,'author'),(3,'reviewer')):db.add(Membership(user_id=i,project_id=2,role=role))
+ db.add(Membership(user_id=4,project_id=3,role='author'))
  db.commit()
 """
             compose("run", "--rm", "-T", "--no-deps", "api", "python", "-c", seed)
             compose("up", "-d", "--wait", "--wait-timeout", "90", "stub", "api", "ui")
+            from qualification_helpers import (
+                inspect_security,
+                probe_lan,
+                recovery_inventory,
+                seed_mixed_files,
+                verify_restored,
+            )
+
+            result["effective_security"] = inspect_security(
+                compose, require_nnp=not args.diagnostic_without_nnp
+            )
+            if args.lan_probe_host:
+                result["lan_client"] = probe_lan(args.lan_probe_host, args.bind_address, port)
             jar = http.cookiejar.CookieJar()
             context = ssl.create_default_context(cafile=str(scratch / "tls/server.crt"))
             opener = urllib.request.build_opener(
@@ -191,7 +260,7 @@ with Session(get_engine()) as db:
                 urllib.request.HTTPCookieProcessor(jar),
                 urllib.request.HTTPSHandler(context=context),
             )
-            origin = f"https://127.0.0.1:{port}"
+            origin = f"https://{args.bind_address}:{port}"
 
             def request(path, body=None, method=None, raw=False, content_type="application/json"):
                 headers = {"Origin": origin}
@@ -223,7 +292,11 @@ with Session(get_engine()) as db:
             login("admin")
             connector = request(
                 "/db/connections",
-                {"name": "restore-fixture", "dialect": "sqlite", "dsn": "/sources/restore.sqlite3"},
+                {
+                    "name": "restore-fixture",
+                    "dialect": "sqlite",
+                    "dsn": source_root + "/restore.sqlite3",
+                },
             )
             query = request(
                 "/db/queries",
@@ -243,6 +316,8 @@ with Session(get_engine()) as db:
                 f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="synthetic.txt"\r\nContent-Type: text/plain\r\n\r\nWidgets 42 count in 2026-Q4.\r\n--{boundary}--\r\n'
             ).encode()
             file = request("/files", data, content_type=f"multipart/form-data; boundary={boundary}")
+            mixed = seed_mixed_files(request) if args.extended_recovery else None
+            result["mixed_uploads"] = mixed["inventory"] if mixed else None
             reports = [
                 request(
                     "/reports",
@@ -254,6 +329,13 @@ with Session(get_engine()) as db:
                 )
                 for i in range(2)
             ]
+            if mixed:
+                for report in reports:
+                    request(
+                        f"/reports/{report['id']}/theme/import",
+                        {"source": "file", "source_id": mixed["theme_id"], "version": 1},
+                    )
+            expected_version = 3 if mixed else 2
             generation_started = time.monotonic()
             for report in reports:
                 request(
@@ -270,14 +352,14 @@ with Session(get_engine()) as db:
             result["two_generation_seconds"] = round(time.monotonic() - generation_started, 3)
             for r in reports:
                 report = request(f"/reports/{r['id']}")
-                assert report["version"] == 2 and "42" in report["body_md"], report
+                assert report["version"] == expected_version and "42" in report["body_md"], report
                 request(f"/reports/{r['id']}/review", {"version": report["version"]})
             login("reviewer")
             for r in reports:
                 request(
                     f"/reports/{r['id']}/approve",
                     {
-                        "version": 2,
+                        "version": expected_version,
                         "resolution": "Synthetic numeric source manually matched for fixture.",
                     },
                 )
@@ -286,14 +368,18 @@ with Session(get_engine()) as db:
                     assert blob
             login("author")
             for r in reports:
-                request(f"/reports/{r['id']}/publish", {"version": 2})
+                request(f"/reports/{r['id']}/publish", {"version": expected_version})
 
             def read(_):
                 start = time.monotonic()
                 request("/reports")
                 return time.monotonic() - start
 
-            for label, workers, count in [("steady", 2, 100), ("burst", 20, 100)]:
+            for label, workers, count in [
+                ("steady", 2, 100),
+                ("five_readers", 5, 100),
+                ("burst", 20, 100),
+            ]:
                 with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
                     sample = sorted(pool.map(read, range(count)))
                 result[label] = {
@@ -304,11 +390,29 @@ with Session(get_engine()) as db:
                     "p99_ms": round(sample[int(count * 0.99) - 1] * 1000, 2),
                     "errors": 0,
                 }
-                assert sample[int(count * 0.95) - 1] < 2
+                result[label]["provisional_p95_target_met"] = sample[int(count * 0.95) - 1] < 2
+                result[label]["one_second_p95_met"] = sample[int(count * 0.95) - 1] <= 1
             ids = compose("ps", "-q").split()
             result["container_stats"] = subprocess.check_output(
                 ["docker", "stats", "--no-stream", "--format", "{{json .}}", *ids], text=True
             ).splitlines()
+            checkpoint = """import time,json,datetime
+from sqlalchemy.orm import Session
+from app.db.session import get_engine
+from app.models import AuditEvent
+with Session(get_engine()) as db:
+ start=time.time()
+ db.add(AuditEvent(actor=1,project_id=2,action='qualification.checkpoint',object_ref='synthetic-recovery',decision='allow',correlation_id='recovery-checkpoint',created_at=datetime.datetime.now(datetime.timezone.utc)))
+ db.commit()
+ end=time.time()
+ print(json.dumps({'commit_started_epoch':start,'commit_completed_epoch':end}))
+"""
+            result["recovery_checkpoint"] = json.loads(
+                compose("exec", "-T", "api", "python", "-c", checkpoint)
+            )
+            before = recovery_inventory(compose)
+            result["dataset"] = before
+            result["backup_started_epoch"] = time.time()
             result["backup"] = json.loads(
                 compose(
                     "exec",
@@ -322,6 +426,10 @@ with Session(get_engine()) as db:
                     "--key-file",
                     "/run/secrets/backup-key",
                 )
+            )
+            result["newest_recovered_commit_epoch"] = before["newest_audit_epoch"]
+            result["snapshot_commit_age_seconds"] = round(
+                result["backup"]["rpo_snapshot_epoch"] - before["newest_audit_epoch"], 3
             )
             recovery_start = time.monotonic()
             compose("restart", "api")
@@ -349,7 +457,33 @@ with Session(get_engine()) as db:
             )
             assert int(egress.strip()) != 0
             result["internet_egress_denied"] = True
+            ui_probe = subprocess.run(
+                [
+                    "docker",
+                    "exec",
+                    compose("ps", "-q", "ui").strip(),
+                    "/bin/busybox",
+                    "setpriv",
+                    "--no-new-privs",
+                    "wget",
+                    "--spider",
+                    "--timeout=3",
+                    "--no-check-certificate",
+                    "-q",
+                    "https://1.1.1.1",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            result["ui_egress_probe"] = {
+                "destination": "https://1.1.1.1",
+                "exit": ui_probe.returncode,
+                "reachable": ui_probe.returncode == 0,
+                "credentials_sent": False,
+            }
             # Restore authenticated data into a fresh filesystem, then mount it at /data.
+            restore_started = time.monotonic()
             result["restore"] = json.loads(
                 compose(
                     "exec",
@@ -365,18 +499,46 @@ with Session(get_engine()) as db:
                     "--destination",
                     "/backup/restored",
                     "--runtime-root",
-                    "/data",
+                    runtime_root,
                 )
             )
-            restore_started = time.monotonic()
             compose("down")
-            env["OFC_STORAGE"] = str(scratch / "backups/restored")
+            env["OFC_STORAGE"] = str(vault / "restored")
             compose("--profile", "maintenance", "run", "--rm", "-T", "migrate")
+            recovered_snapshot = recovery_inventory(compose, stopped=True)
+            result["recovered_snapshot_newest_commit_epoch"] = recovered_snapshot[
+                "newest_audit_epoch"
+            ]
+            result["snapshot_commit_age_seconds"] = round(
+                result["backup"]["rpo_snapshot_epoch"] - recovered_snapshot["newest_audit_epoch"], 3
+            )
+
             compose("up", "-d", "--wait", "--wait-timeout", "90", "stub", "api", "ui")
+            result["restore_checks"] = verify_restored(compose, before)
+            # Old browser sessions must be invalid after restoring.
+            try:
+                request("/reports")
+                raise AssertionError("Restored browser session was not revoked")
+            except urllib.error.HTTPError as error:
+                assert error.code == 401
+            try:
+                login("outsider")
+                raise AssertionError("Unrelated user gained project access")
+            except urllib.error.HTTPError as error:
+                assert error.code in (403, 404)
+            try:
+                request(f"/reports/{reports[0]['id']}")
+                raise AssertionError("Unrelated user read a restored report")
+            except urllib.error.HTTPError as error:
+                assert error.code in (403, 404)
+            result["restore_checks"]["unrelated_user_denied"] = True
             login("reviewer")
             for r in reports:
                 restored = request(f"/reports/{r['id']}")
-                assert restored["editorial_status"] == "published" and restored["version"] == 2
+                assert (
+                    restored["editorial_status"] == "published"
+                    and restored["version"] == expected_version
+                )
                 assert b"42" in request(f"/reports/{r['id']}/export.md", raw=True)
                 assert (
                     request(f"/reports/{r['id']}/evidence")["snapshot"]["sources"][0]["citation"]
@@ -389,15 +551,82 @@ with Session(get_engine()) as db:
             result["restored_connector_decrypted"] = True
             result["fresh_instance_restore_seconds"] = round(time.monotonic() - restore_started, 3)
 
-            assert result["restart_seconds"] < 60
-            assert result["fresh_instance_restore_seconds"] < 60
-            result["status"] = "passed"
+            result["recovered_commit_age_at_acceptance_seconds"] = round(
+                time.time() - recovered_snapshot["newest_audit_epoch"], 3
+            )
+            if args.previous_api_image and args.previous_ui_image:
+                rollback_started = time.monotonic()
+                compose("down")
+                env["OFC_API_IMAGE"] = args.previous_api_image
+                env["OFC_UI_IMAGE"] = args.previous_ui_image
+                compose(
+                    "run",
+                    "--rm",
+                    "-T",
+                    "--no-deps",
+                    "api",
+                    "python",
+                    "-m",
+                    "app.operations",
+                    "restore",
+                    "/backup/synthetic.ofcb",
+                    "--key-file",
+                    "/run/secrets/backup-key",
+                    "--destination",
+                    "/backup/rollback",
+                    "--runtime-root",
+                    runtime_root,
+                )
+                env["OFC_STORAGE"] = str(vault / "rollback")
+                compose("--profile", "maintenance", "run", "--rm", "-T", "migrate")
+                compose("up", "-d", "--wait", "--wait-timeout", "90", "stub", "api", "ui")
+                checks = verify_restored(compose, before)
+                login("reviewer")
+                for r in reports:
+                    assert b"42" in request(f"/reports/{r['id']}/export.md", raw=True)
+                result["rollback"] = {
+                    "api_image": args.previous_api_image,
+                    "ui_image": args.previous_ui_image,
+                    "kind": "previous unapproved candidate, not an established production release",
+                    "seconds": round(time.monotonic() - rollback_started, 3),
+                    "checks": checks,
+                }
+            result["provisional_targets_met"] = (
+                result["steady"]["provisional_p95_target_met"]
+                and result["burst"]["provisional_p95_target_met"]
+                and result["restart_seconds"] < 60
+                and result["fresh_instance_restore_seconds"] < 60
+            )
+            result["status"] = (
+                "passed"
+                if result["provisional_targets_met"]
+                else "functional_checks_passed_target_miss"
+            )
         finally:
+            result["invocation"] = __import__("sys").argv
             result["seconds"] = round(time.monotonic() - started, 3)
             args.output.parent.mkdir(exist_ok=True, parents=True)
             args.output.write_text(json.dumps(result, indent=2) + "\n")
             compose("down", "--volumes", "--remove-orphans", check=False)
             # Files created by container UIDs belong only to this disposable directory.
+            subprocess.run(
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "--network",
+                    "none",
+                    "--user",
+                    "0",
+                    "-v",
+                    f"{vault}:/vault",
+                    args.api_image,
+                    "python",
+                    "-c",
+                    f"import os\nfor root,dirs,files in os.walk('/vault'):\n os.chown(root,{os.getuid()},{os.getgid()})\n for name in files:os.chown(os.path.join(root,name),{os.getuid()},{os.getgid()})",
+                ],
+                capture_output=True,
+            )
             subprocess.run(
                 [
                     "docker",

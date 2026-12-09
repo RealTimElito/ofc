@@ -1,0 +1,17 @@
+{
+  "runtime_commit": "e99ef658b89ec75b5f21875a87385216251925f5",
+  "classification": "diagnostic rehearsal with uncommitted follow-up harness; not final candidate qualification",
+  "status": "functional_checks_passed_target_miss",
+  "upload_files": 49,
+  "upload_bytes": 78873316,
+  "largest_file_bytes": 9496118,
+  "referenced_asset_files": 59,
+  "referenced_asset_bytes": 157993514,
+  "database_bytes": 1474560,
+  "backup_bytes": 159593493,
+  "restore_seconds": 21.275,
+  "rollback_seconds": 20.146,
+  "snapshot_age_seconds": 0.976,
+  "accepted_age_seconds": 25.35,
+  "strict_nnp_qualified": false
+}

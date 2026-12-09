@@ -1,0 +1,18 @@
+[
+  {
+    "address": "192.168.3.106",
+    "path": "https://spockify.eu/v1/models",
+    "authenticated": false,
+    "exit": 60,
+    "response": "",
+    "error": "curl: (60) SSL certificate problem: self-signed certificate\nMore details here: https://curl.se/docs/sslcerts.html\n\ncurl failed to verify the legitimacy of the server and therefore could not\nestablish a secure connection to it. To learn more about this situation and\nhow to fix it, please visit the webpage mentioned above.\n"
+  },
+  {
+    "address": "192.168.3.40",
+    "path": "https://spockify.eu/v1/models",
+    "authenticated": false,
+    "exit": 0,
+    "response": "HTTP/2 401 \ndate: Wed, 09 Dec 2026 21:20:56 GMT\ncontent-type: application/json\ncontent-length: 115\nstrict-transport-security: max-age=31536000; includeSubDomains\n\n{\"error\":{\"message\":\"Authentication Error, No api key passed in.\",\"type\":\"auth_error\",\"param\":\"None\",\"code\":\"401\"}}",
+    "error": ""
+  }
+]

@@ -1,0 +1,138 @@
+{
+  "time_utc": "2026-12-09T21:20:12.020610+00:00",
+  "trials": [
+    {
+      "profile": null,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        "10001:10001",
+        "--cap-drop",
+        "ALL",
+        "--read-only",
+        "--security-opt",
+        "no-new-privileges:true",
+        "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+        "python",
+        "-c",
+        "print(open('/proc/self/attr/current').read().strip());print(''.join(x for x in open('/proc/self/status') if x.startswith(('NoNewPrivs:','CapEff:','Seccomp:','Uid:'))))"
+      ],
+      "exit": 255,
+      "stdout": "",
+      "stderr": "exec /usr/local/bin/python: operation not permitted\n"
+    },
+    {
+      "profile": "unconfined",
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        "10001:10001",
+        "--cap-drop",
+        "ALL",
+        "--read-only",
+        "--security-opt",
+        "no-new-privileges:true",
+        "--security-opt",
+        "apparmor=unconfined",
+        "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+        "python",
+        "-c",
+        "print(open('/proc/self/attr/current').read().strip());print(''.join(x for x in open('/proc/self/status') if x.startswith(('NoNewPrivs:','CapEff:','Seccomp:','Uid:'))))"
+      ],
+      "exit": 255,
+      "stdout": "",
+      "stderr": "exec /usr/local/bin/python: operation not permitted\n"
+    },
+    {
+      "profile": "snap.docker.dockerd",
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        "10001:10001",
+        "--cap-drop",
+        "ALL",
+        "--read-only",
+        "--security-opt",
+        "no-new-privileges:true",
+        "--security-opt",
+        "apparmor=snap.docker.dockerd",
+        "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+        "python",
+        "-c",
+        "print(open('/proc/self/attr/current').read().strip());print(''.join(x for x in open('/proc/self/status') if x.startswith(('NoNewPrivs:','CapEff:','Seccomp:','Uid:'))))"
+      ],
+      "exit": 0,
+      "stdout": "snap.docker.dockerd (enforce)\nUid:\t10001\t10001\t10001\t10001\nCapEff:\t0000000000000000\nNoNewPrivs:\t1\nSeccomp:\t2\n\n",
+      "stderr": ""
+    },
+    {
+      "profile": "snap.docker.dockerd//&docker-default",
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        "10001:10001",
+        "--cap-drop",
+        "ALL",
+        "--read-only",
+        "--security-opt",
+        "no-new-privileges:true",
+        "--security-opt",
+        "apparmor=snap.docker.dockerd//&docker-default",
+        "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+        "python",
+        "-c",
+        "print(open('/proc/self/attr/current').read().strip());print(''.join(x for x in open('/proc/self/status') if x.startswith(('NoNewPrivs:','CapEff:','Seccomp:','Uid:'))))"
+      ],
+      "exit": 0,
+      "stdout": "docker-default//&snap.docker.dockerd (enforce)\nUid:\t10001\t10001\t10001\t10001\nCapEff:\t0000000000000000\nNoNewPrivs:\t1\nSeccomp:\t2\n\n",
+      "stderr": ""
+    },
+    {
+      "profile": "&docker-default",
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--user",
+        "10001:10001",
+        "--cap-drop",
+        "ALL",
+        "--read-only",
+        "--security-opt",
+        "no-new-privileges:true",
+        "--security-opt",
+        "apparmor=&docker-default",
+        "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+        "python",
+        "-c",
+        "print(open('/proc/self/attr/current').read().strip());print(''.join(x for x in open('/proc/self/status') if x.startswith(('NoNewPrivs:','CapEff:','Seccomp:','Uid:'))))"
+      ],
+      "exit": 0,
+      "stdout": "docker-default//&snap.docker.dockerd (enforce)\nUid:\t10001\t10001\t10001\t10001\nCapEff:\t0000000000000000\nNoNewPrivs:\t1\nSeccomp:\t2\n\n",
+      "stderr": ""
+    }
+  ],
+  "kernel_denials": [
+    "Dec 09 22:19:50 spock kernel: audit: type=1400 audit(1796851190.850:16469): apparmor=\"DENIED\" operation=\"exec\" class=\"file\" info=\"no new privs\" error=-1 profile=\"snap.docker.dockerd\" name=\"/usr/local/bin/python\" pid=2916649 comm=\"runc:[2:INIT]\" requested_mask=\"x\" denied_mask=\"x\" fsuid=10001 ouid=0 target=\"docker-default\"",
+    "Dec 09 22:20:10 spock kernel: audit: type=1400 audit(1796851210.521:16470): apparmor=\"DENIED\" operation=\"exec\" class=\"file\" info=\"no new privs\" error=-1 profile=\"snap.docker.dockerd\" name=\"/usr/local/bin/python\" pid=2919020 comm=\"runc:[2:INIT]\" requested_mask=\"x\" denied_mask=\"x\" fsuid=10001 ouid=0 target=\"docker-default\"",
+    "Dec 09 22:20:10 spock kernel: audit: type=1400 audit(1796851210.835:16471): apparmor=\"DENIED\" operation=\"exec\" class=\"file\" info=\"no new privs\" error=-1 profile=\"snap.docker.dockerd\" name=\"/usr/local/bin/python\" pid=2919156 comm=\"runc:[2:INIT]\" requested_mask=\"x\" denied_mask=\"x\" fsuid=10001 ouid=0 target=\"unconfined\""
+  ]
+}

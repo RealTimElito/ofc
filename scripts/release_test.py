@@ -28,19 +28,29 @@ def main():
         action="store_true",
         help="Label the Compose trial diagnostic; production security is not qualified",
     )
+    p.add_argument(
+        "--snap-entrypoint-nnp",
+        action="store_true",
+        help="Test the Spock per-process NNP workaround",
+    )
+    p.add_argument("--output-dir", type=Path, default=ROOT / "evidence")
     args = p.parse_args()
-    out = ROOT / "evidence"
-    out.mkdir(exist_ok=True)
+    if args.snap_entrypoint_nnp and args.diagnostic_without_nnp:
+        p.error("Cannot combine effective NNP with the diagnostic override")
+    out = args.output_dir.resolve()
+    out.mkdir(exist_ok=True, parents=True)
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
     env = {
         **os.environ,
         "PYTHONPATH": str(ROOT / "backend"),
         "OFC_PYTHON": sys.executable,
+        "OFC_EVIDENCE_DIR": str(out),
+        "OFC_PLAYWRIGHT_REPORT": str(out / "playwright.json"),
         "OFC_TEST_CONNECTORS": "1" if args.full else "0",
     }
     commands = [
         ([sys.executable, "-m", "ruff", "check", "backend", "scripts", "tests"], ROOT),
-        ([sys.executable, "-m", "pytest", "-q", "--junitxml=evidence/pytest.xml"], ROOT),
+        ([sys.executable, "-m", "pytest", "-q", f"--junitxml={out / 'pytest.xml'}"], ROOT),
         (["npm", "ci"], ROOT / "frontend"),
         (["npm", "run", "build"], ROOT / "frontend"),
         (["npm", "test"], ROOT / "frontend"),
@@ -89,13 +99,15 @@ def main():
                     "--ui-image",
                     f"ofc-ui:{sha}",
                     "--output",
-                    "evidence/deployment.json",
+                    str(out / "deployment.json"),
                 ],
                 ROOT,
             ),
         ]
     if args.full and args.diagnostic_without_nnp:
         commands[-1][0].append("--diagnostic-without-nnp")
+    if args.full and args.snap_entrypoint_nnp:
+        commands[-1][0].append("--snap-entrypoint-nnp")
     results = []
     for i, (command, cwd) in enumerate(commands):
         start = time.monotonic()
@@ -118,7 +130,10 @@ def main():
                     "commit": sha,
                     "synthetic_model": True,
                     "full": args.full,
-                    "production_security_profile": not args.diagnostic_without_nnp,
+                    "production_security_profile": not (
+                        args.diagnostic_without_nnp or args.snap_entrypoint_nnp
+                    ),
+                    "snap_entrypoint_nnp": args.snap_entrypoint_nnp,
                     "results": results,
                 },
                 indent=2,

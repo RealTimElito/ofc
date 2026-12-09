@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Seal a built bundle after exact-candidate qualification evidence has been added."""
+import argparse
+import hashlib
+import json
+import tarfile
+from pathlib import Path
+
+p = argparse.ArgumentParser()
+p.add_argument("bundle", type=Path)
+a = p.parse_args()
+root = a.bundle.resolve()
+manifest = json.loads((root / "manifest.json").read_text())
+manifest["files"] = {}
+for path in sorted(root.rglob("*")):
+    if path.is_file() and path.name not in ("manifest.json", "SHA256SUMS"):
+        with path.open("rb") as f:
+            manifest["files"][str(path.relative_to(root))] = hashlib.file_digest(f, "sha256").hexdigest()
+(root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+with (root / "SHA256SUMS").open("w") as stream:
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and path.name != "SHA256SUMS":
+            with path.open("rb") as f:
+                stream.write(hashlib.file_digest(f, "sha256").hexdigest() + "  " + str(path.relative_to(root)) + "\n")
+archive = root.with_suffix(".tar")
+with tarfile.open(archive, "w") as tar:
+    tar.add(root, arcname=root.name)
+with archive.open("rb") as f:
+    digest = hashlib.file_digest(f, "sha256").hexdigest()
+archive.with_suffix(".tar.sha256").write_text(digest + "  " + archive.name + "\n")
+print(json.dumps({"ofc_commit": manifest["ofc_commit"], "bundle": str(archive), "sha256": digest}, indent=2))
