@@ -15,6 +15,28 @@ def backup_key(tmp_path):
     return key
 
 
+def test_streaming_qualification_inventory_keeps_reference_hashes(app_env, capsys):
+    import hashlib
+    import json
+    import runpy
+
+    from app.config import get_settings
+
+    client, _ = app_env
+    login(client, "author")
+    helpers = runpy.run_path(str(Path(__file__).parents[1] / "scripts/qualification_helpers.py"))
+    capsys.readouterr()
+    exec(helpers["INVENTORY_CODE"].replace("AUDIT_LIMIT", "0"), {})
+    result = json.loads(capsys.readouterr().out)
+    with sqlite3.connect(get_settings().db_path) as db:
+        for table, actual in result["tables"].items():
+            rows = db.execute("SELECT * FROM " + table + " ORDER BY id").fetchall()
+            assert actual == {
+                "rows": len(rows),
+                "sha256": hashlib.sha256(json.dumps(rows, default=str).encode()).hexdigest(),
+            }
+
+
 def test_streaming_backup_needs_neither_tmp_archive_nor_whole_file_reads(
     app_env, tmp_path, monkeypatch
 ):

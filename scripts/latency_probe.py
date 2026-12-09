@@ -33,9 +33,9 @@ else:
         finally:
             record = spans.get()
             if record is not None:
-                record["write_admission"] = record.get("write_admission", 0) + (
-                    time.perf_counter() - start
-                ) * 1000
+                record["write_admission"] = (
+                    record.get("write_admission", 0) + (time.perf_counter() - start) * 1000
+                )
 
     WriteGate.acquire = traced_acquire
 

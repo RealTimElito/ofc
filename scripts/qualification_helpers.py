@@ -132,14 +132,20 @@ def seed_mixed_files(request):
 INVENTORY_CODE = r"""
 import json,sqlite3,hashlib,datetime,os
 from pathlib import Path
+def file_hash(path):
+ with path.open('rb') as source:return hashlib.file_digest(source,'sha256').hexdigest()
 root=Path(os.environ['OFC_DATA_DIR'])
 result={'tables':{},'assets':{},'asset_bytes':0,'database_bytes':(root/'db/ofc.sqlite3').stat().st_size}
 with sqlite3.connect(root/'db/ofc.sqlite3') as db:
  db.execute('BEGIN')
  for table in ('users','projects','memberships','source_shares','report_projects','report_revisions','approvals','documents','uploaded_files','audit_events','db_connections','saved_queries'):
   where=' WHERE id <= AUDIT_LIMIT' if table=='audit_events' and AUDIT_LIMIT else ''
-  rows=db.execute('SELECT * FROM '+table+where+' ORDER BY id').fetchall()
-  result['tables'][table]={'rows':len(rows),'sha256':hashlib.sha256(json.dumps(rows,default=str).encode()).hexdigest()}
+  digest=hashlib.sha256(b'[');count=0
+  for row in db.execute('SELECT * FROM '+table+where+' ORDER BY id'):
+   if count:digest.update(b', ')
+   digest.update(json.dumps(row,default=str).encode());count+=1
+  digest.update(b']')
+  result['tables'][table]={'rows':count,'sha256':digest.hexdigest()}
  result['audit_max_id']=db.execute('SELECT max(id) FROM audit_events').fetchone()[0]
  result['newest_audit_epoch']=datetime.datetime.fromisoformat(db.execute('SELECT max(created_at) FROM audit_events').fetchone()[0]).replace(tzinfo=datetime.timezone.utc).timestamp()
  result['sessions']=db.execute('SELECT count(*) FROM browser_sessions').fetchone()[0]
@@ -148,9 +154,9 @@ with sqlite3.connect(root/'db/ofc.sqlite3') as db:
  for table,column in [('uploaded_files','stored_path'),('documents','stored_docx_path')]:
   for (value,) in db.execute('SELECT '+column+' FROM '+table):
    if value:
-    p=Path(value);result['assets'][str(p.relative_to(root))]={'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'mode':oct(p.stat().st_mode & 0o777),'uid':p.stat().st_uid}
+    p=Path(value);result['assets'][str(p.relative_to(root))]={'bytes':p.stat().st_size,'sha256':file_hash(p),'mode':oct(p.stat().st_mode & 0o777),'uid':p.stat().st_uid}
 for p in (root/'themes').rglob('*'):
- if p.is_file():result['assets'][str(p.relative_to(root))]={'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'mode':oct(p.stat().st_mode & 0o777),'uid':p.stat().st_uid}
+ if p.is_file():result['assets'][str(p.relative_to(root))]={'bytes':p.stat().st_size,'sha256':file_hash(p),'mode':oct(p.stat().st_mode & 0o777),'uid':p.stat().st_uid}
 result['asset_bytes']=sum(x['bytes'] for x in result['assets'].values())
 print(json.dumps(result))
 """
