@@ -135,6 +135,7 @@ from pathlib import Path
 root=Path(os.environ['OFC_DATA_DIR'])
 result={'tables':{},'assets':{},'asset_bytes':0,'database_bytes':(root/'db/ofc.sqlite3').stat().st_size}
 with sqlite3.connect(root/'db/ofc.sqlite3') as db:
+ db.execute('BEGIN')
  for table in ('users','projects','memberships','source_shares','report_projects','report_revisions','approvals','documents','uploaded_files','audit_events','db_connections','saved_queries'):
   where=' WHERE id <= AUDIT_LIMIT' if table=='audit_events' and AUDIT_LIMIT else ''
   rows=db.execute('SELECT * FROM '+table+where+' ORDER BY id').fetchall()

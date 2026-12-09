@@ -1,3 +1,4 @@
+# DIAGNOSTIC ONLY. Container-level NNP is mandatory for production.
 # Spock Snap Docker workaround; apply after compose.production.yml.
 # Docker must enter docker-default before NNP is set (Snap AppArmor LP#1908448).
 # Each workload and health probe sets NNP before starting application code.
