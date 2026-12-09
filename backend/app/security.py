@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session, with_loader_criteria
 from app.db.session import get_engine
 from app.models import (
     Approval,
-    AuditEvent,
     BrowserSession,
     Membership,
     Project,
@@ -134,19 +133,17 @@ def scope_writes(db, *_):
             raise HTTPException(403, "Only the owner can edit this report")
 
 
-def audit(p, action, ref, decision, correlation):
-    with Session(get_engine()) as db:
-        db.add(
-            AuditEvent(
-                actor=p.user_id if p else None,
-                project_id=p.project_id if p else None,
-                action=action[:128],
-                object_ref=ref[:128],
-                decision=decision,
-                correlation_id=correlation,
-            )
-        )
-        db.commit()
+def audit(p, action, ref, decision, correlation, writer):
+    writer.write(
+        {
+            "actor": p.user_id if p else None,
+            "project_id": p.project_id if p else None,
+            "action": action[:128],
+            "object_ref": ref[:128],
+            "decision": decision,
+            "correlation_id": correlation,
+        }
+    )
 
 
 def require_action(request, p):
@@ -238,6 +235,7 @@ async def authenticate_request(request, call_next):
             ref,
             str(response.status_code),
             cid,
+            request.app.state.audit_writer,
         )
     import json
     import logging

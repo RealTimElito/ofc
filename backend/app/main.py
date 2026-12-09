@@ -23,7 +23,17 @@ async def lifespan(_app: FastAPI):
     from app.services.generate_jobs import sweep_stale_jobs_on_startup
 
     sweep_stale_jobs_on_startup()
-    yield
+    import asyncio
+
+    from app.audit_writer import AuditWriter
+    from app.db.session import get_engine
+
+    writer = AuditWriter(get_engine())
+    _app.state.audit_writer = writer
+    try:
+        yield
+    finally:
+        await asyncio.to_thread(writer.close)
 
 
 def create_app() -> FastAPI:

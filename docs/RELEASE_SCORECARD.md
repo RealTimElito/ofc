@@ -1,5 +1,7 @@
 # Follow-up release scorecard
 
+The active follow-up is now from preserved `7ec1b887352680d432fee336939bdc2c38fc122b`, on `codex/latency-recovery`. See `LATENCY_RECOVERY_FOLLOWUP.md` for the latency diagnosis, streaming recovery correction, one storage request and required workload. The exact final scorecard is emitted outside the sealed bundle and supersedes the earlier candidate measurements below.
+
 **Recommendation: do not deploy.** This branch continues qualification from preserved reference `e99ef658b89ec75b5f21875a87385216251925f5`; its original tar SHA256 is `7a1a9b6546587eb2728b790fd5eaeb15eb2c46b4ef5f4d8b0156f061b664e9e0`. The reference checkout, scorecard, bundle and checksum are unchanged. `evidence/followup/reference.json` records that inventory.
 
 This source document defines the gates and owner actions. The final **single handoff scorecard** is `release/SCORECARD-<candidate SHA>.md`, produced after testing and sealing, outside the tar so it can name the tar's own digest without a circular checksum. It records exact candidate/image IDs, measurements, bundle digest and status for every gate. The bundle's `qualification/` directory contains tests against its exact candidate images; pre-commit rehearsals under `evidence/followup/` are explicitly separate.
@@ -17,7 +19,7 @@ This source document defines the gates and owner actions. The final **single han
 | Qwen artifact | Metadata lookup reports missing GGUF blob; catalog/config alone insufficient | Blocked; no model request or substitution |
 | Independent security review / real-model quality and load / UAT / release approval | Packet ready; owners/window/targets still required | Blocked; no production approval |
 
-The accepted operator decisions now supersede every provisional target below: see `OPERATOR_DECISIONS.md`. The 100 GiB restore is blocked both by current implementation limits and missing adequately provisioned separate backup/replacement storage. Production NNP is mandatory; the process-level workaround cannot be accepted as its replacement.
+The accepted operator decisions now supersede every provisional target below: see `OPERATOR_DECISIONS.md`. The 100 GiB restore remains unqualified pending adequately provisioned separate backup/replacement storage and the full-volume trial. The hardcoded cap, whole-file hashing and full-tar staging limits are corrected in this follow-up; final capacity-regression evidence is required. Production NNP is mandatory; the process-level workaround cannot be accepted as its replacement.
 
 ## Remaining work by owner
 
@@ -25,7 +27,7 @@ The accepted operator decisions now supersede every provisional target below: se
 - **Model operator:** restore/provide the intended Qwen artifact via a separately approved change; identify the supported LAN-only URL, OFC-scoped credential and TLS trust, exact served model ID, computed GGUF checksum/quantization/provenance, llama.cpp build, GPU transformer placement/host tensors and context per active request. No listener/runner changes are authorized by this scorecard. Then one short OFC-client request, followed only in an agreed window by sustained two-generation load with Spockify activity recorded.
 - **Independent security reviewer:** assess exact diff/images/SBOMs, all 47 high instances and the NNP workaround; record remediation or explicit time-limited exceptions. The packet does not grant a waiver. Reviewer identity and sign-off are outstanding.
 - **Accountable owner / UAT owner:** the retention, capacity, workload and RPO/RTO decisions are supplied in `OPERATOR_DECISIONS.md`; Tim Eriksson is proposed UAT owner. Confirm UAT participants and a mutually agreed eligible Saturday window. Supply representative de-identified acceptance cases and approve report-quality criteria. Establish the first supported production release and rehearse its future rollback; approve production deployment separately.
-- **Qualification implementer:** implement hold-aware retention/deletion replay, accepted backup tiers, 20 MiB/file and 100 MiB/report budgets, durable third-job queueing, and backup/restore scalability beyond the current 20 GiB cap. These are known implementation gaps under the supplied targets. Once access and host/model prerequisites arrive, run the retest matrix below, record exact commit/environment evidence, update the scorecard and return any remaining failures. Until then, real-model load and production deployment remain unexecuted.
+- **Qualification implementer:** implement hold-aware retention/deletion replay, accepted backup tiers, 20 MiB/file and 100 MiB/report budgets, durable third-job queueing, and online backup architecture/scheduling compatible with the 15-minute RPO and interactive workload. These are known implementation gaps under the supplied targets. Once access and host/model prerequisites arrive, run the retest matrix below, record exact commit/environment evidence, update the scorecard and return any remaining failures. Until then, real-model load and production deployment remain unexecuted.
 
 ## Required retests for this candidate and subsequent changes
 

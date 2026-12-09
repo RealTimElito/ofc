@@ -13,10 +13,23 @@ from app.models import BrowserSession, User
 
 
 def migrate():
+    import sqlite3
+    from contextlib import closing
+
     from alembic import command
     from alembic.config import Config
 
+    from app.config import get_settings
+    from app.db.session import require_safe_sqlite
+
+    require_safe_sqlite()
     command.upgrade(Config(str(Path(__file__).parents[1] / "alembic.ini")), "head")
+    # Persistent database setting, changed only by the offline maintenance command.
+    # WAL needs local storage and a SQLite build with the WAL-reset fix.
+    get_engine().dispose()
+    with closing(sqlite3.connect(get_settings().db_path, timeout=30)) as db:
+        if db.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+            raise RuntimeError("Could not enable WAL on application storage")
 
 
 def main():

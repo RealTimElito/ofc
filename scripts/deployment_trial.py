@@ -34,6 +34,12 @@ def main():
     )
     parser.add_argument("--snap-entrypoint-nnp", action="store_true")
     parser.add_argument("--extended-recovery", action="store_true")
+    parser.add_argument("--editor-latency", action="store_true")
+    parser.add_argument(
+        "--trace-latency", action="store_true", help="Diagnostic instrumentation only"
+    )
+    parser.add_argument("--latency-only", action="store_true")
+    parser.add_argument("--crash-restart", action="store_true")
     parser.add_argument("--previous-api-image")
     parser.add_argument("--previous-ui-image")
     parser.add_argument("--bind-address", default="127.0.0.1")
@@ -107,10 +113,16 @@ def main():
             f"OFC_CORS_ORIGINS=https://{args.bind_address}:{port}\nLLM_BASE_URL=http://stub:8081/v1\nOFC_ALLOWED_LLM_URLS=http://stub:8081/v1\nLLM_MODEL=synthetic-fixture\nOFC_SQLITE_ROOTS=/sources\nLLM_MAX_TOKENS=1024\n"
         )
         override = scratch / "trial.yml"
+        probe = "    command: [python, /latency_probe.py]\n" if args.trace_latency else ""
+        probe_mount = (
+            f"      - {ROOT}/scripts/latency_probe.py:/latency_probe.py:ro\n"
+            if args.trace_latency
+            else ""
+        )
         override.write_text(f"""services:
   api:
-    volumes:
-      - {vault}:/backup
+{probe}    volumes:
+{probe_mount}      - {vault}:/backup
       - {scratch}/backup-key:/run/secrets/backup-key:ro
   stub:
     image: {args.api_image}
@@ -250,6 +262,19 @@ with Session(get_engine()) as db:
 
             result["effective_security"] = inspect_security(
                 compose, require_nnp=not args.diagnostic_without_nnp
+            )
+            result["database_runtime"] = json.loads(
+                compose(
+                    "exec",
+                    "-T",
+                    "api",
+                    "python",
+                    "-c",
+                    "import os,sqlite3,json;from app.db.session import get_engine;"
+                    "c=get_engine().connect();print(json.dumps({'ofc_commit':os.environ.get('OFC_COMMIT'),"
+                    "'sqlite':sqlite3.sqlite_version,'journal_mode':c.exec_driver_sql('PRAGMA journal_mode').scalar(),"
+                    "'synchronous':c.exec_driver_sql('PRAGMA synchronous').scalar()}));c.close()",
+                )
             )
             if args.lan_probe_host:
                 result["lan_client"] = probe_lan(args.lan_probe_host, args.bind_address, port)
@@ -392,6 +417,24 @@ with Session(get_engine()) as db:
                 }
                 result[label]["provisional_p95_target_met"] = sample[int(count * 0.95) - 1] < 2
                 result[label]["one_second_p95_met"] = sample[int(count * 0.95) - 1] <= 1
+            result["read_conditions"] = {
+                "endpoint": "GET /api/reports",
+                "requests_per_condition": 100,
+                "order": ["steady:2", "five_readers:5", "burst:20"],
+                "warmup": "No explicit warm-up; fixture setup and 100 steady reads precede five readers",
+                "generation_active": False,
+                "completed_synthetic_generations": 2,
+                "sessions": 1,
+                "instrumented": args.trace_latency,
+            }
+            if args.editor_latency:
+                from editor_latency import measure_editors
+
+                result["editor_latency"] = measure_editors(compose, origin, context)
+            if args.latency_only:
+                result["dataset"] = recovery_inventory(compose)
+                result["status"] = "latency_diagnostic_completed"
+                return
             ids = compose("ps", "-q").split()
             result["container_stats"] = subprocess.check_output(
                 ["docker", "stats", "--no-stream", "--format", "{{json .}}", *ids], text=True
@@ -432,7 +475,12 @@ with Session(get_engine()) as db:
                 result["backup"]["rpo_snapshot_epoch"] - before["newest_audit_epoch"], 3
             )
             recovery_start = time.monotonic()
-            compose("restart", "api")
+            if args.crash_restart:
+                compose("kill", "-s", "SIGKILL", "api")
+                compose("up", "-d", "api")
+            else:
+                compose("restart", "api")
+            result["restart_kind"] = "SIGKILL" if args.crash_restart else "graceful"
             for _ in range(100):
                 try:
                     if request("/ready")["status"] == "ready":
@@ -440,7 +488,7 @@ with Session(get_engine()) as db:
                 except (OSError, urllib.error.URLError):
                     pass
                 time.sleep(0.2)
-            assert request("/reports")[0]["editorial_status"] == "published"
+            assert request(f"/reports/{reports[0]['id']}")["editorial_status"] == "published"
             result["restart_seconds"] = round(time.monotonic() - recovery_start, 3)
             login("admin")
             result["metrics"] = request("/admin/metrics")
@@ -557,8 +605,6 @@ with Session(get_engine()) as db:
             if args.previous_api_image and args.previous_ui_image:
                 rollback_started = time.monotonic()
                 compose("down")
-                env["OFC_API_IMAGE"] = args.previous_api_image
-                env["OFC_UI_IMAGE"] = args.previous_ui_image
                 compose(
                     "run",
                     "--rm",
@@ -577,6 +623,21 @@ with Session(get_engine()) as db:
                     "--runtime-root",
                     runtime_root,
                 )
+                # Restore using this candidate's scalable reader. Before running
+                # an older SQLite build, checkpoint and leave WAL on this copy only.
+                compose(
+                    "run",
+                    "--rm",
+                    "-T",
+                    "--no-deps",
+                    "api",
+                    "python",
+                    "-c",
+                    "import sqlite3; c=sqlite3.connect('/backup/rollback/db/ofc.sqlite3');"
+                    "assert c.execute('PRAGMA journal_mode=DELETE').fetchone()[0]=='delete';c.close()",
+                )
+                env["OFC_API_IMAGE"] = args.previous_api_image
+                env["OFC_UI_IMAGE"] = args.previous_ui_image
                 env["OFC_STORAGE"] = str(vault / "rollback")
                 compose("--profile", "maintenance", "run", "--rm", "-T", "migrate")
                 compose("up", "-d", "--wait", "--wait-timeout", "90", "stub", "api", "ui")
@@ -588,6 +649,8 @@ with Session(get_engine()) as db:
                     "api_image": args.previous_api_image,
                     "ui_image": args.previous_ui_image,
                     "kind": "previous unapproved candidate, not an established production release",
+                    "restore_tool": args.api_image,
+                    "journal_mode_before_previous_release": "delete",
                     "seconds": round(time.monotonic() - rollback_started, 3),
                     "checks": checks,
                 }
@@ -603,6 +666,11 @@ with Session(get_engine()) as db:
                 else "functional_checks_passed_target_miss"
             )
         finally:
+            if result["status"] == "failed":
+                args.output.parent.mkdir(exist_ok=True, parents=True)
+                args.output.with_suffix(".containers.log").write_text(
+                    compose("logs", "--no-color", "--tail", "100", check=False)
+                )
             result["invocation"] = __import__("sys").argv
             result["seconds"] = round(time.monotonic() - started, 3)
             args.output.parent.mkdir(exist_ok=True, parents=True)

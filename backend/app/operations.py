@@ -3,6 +3,7 @@
 import argparse
 import base64
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -11,6 +12,7 @@ import struct
 import tarfile
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -31,49 +33,116 @@ def read_key(path):
     return key
 
 
-def encrypt_file(source, destination, key):
-    header = b"OFCB1" + os.urandom(8)
-    cipher = AESGCM(key)
-    with open(source, "rb") as src, open(destination, "xb") as out:
-        os.chmod(destination, 0o600)
-        out.write(header)
-        counter = 0
-        while True:
-            data = src.read(CHUNK)
-            sequence = struct.pack(">I", counter)
-            encrypted = cipher.encrypt(header[5:] + sequence, data, header + sequence)
-            out.write(struct.pack(">I", len(encrypted)))
-            out.write(encrypted)
-            if not data:
-                break
-            counter += 1
-        out.flush()
-        os.fsync(out.fileno())
+def file_sha256(path):
+    with Path(path).open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def decrypt_file(source, destination, key):
-    cipher = AESGCM(key)
-    with open(source, "rb") as src, open(destination, "xb") as out:
-        os.chmod(destination, 0o600)
-        header = src.read(13)
-        if len(header) != 13 or header[:5] != b"OFCB1":
+class EncryptedWriter:
+    """OFCB1 framing, shared with existing backups; never buffers a full archive."""
+
+    def __init__(self, output, key):
+        self.output = output
+        self.header = b"OFCB1" + os.urandom(8)
+        self.cipher = AESGCM(key)
+        self.counter = 0
+        self.buffer = bytearray()
+        output.write(self.header)
+
+    def frame(self, data):
+        sequence = struct.pack(">I", self.counter)
+        encrypted = self.cipher.encrypt(self.header[5:] + sequence, data, self.header + sequence)
+        self.output.write(struct.pack(">I", len(encrypted)))
+        self.output.write(encrypted)
+        self.counter += 1
+
+    def write(self, data):
+        view = memoryview(data)
+        size = len(view)
+        while view:
+            take = min(CHUNK - len(self.buffer), len(view))
+            self.buffer.extend(view[:take])
+            view = view[take:]
+            if len(self.buffer) == CHUNK:
+                self.frame(bytes(self.buffer))
+                self.buffer.clear()
+        return size
+
+    def finish(self):
+        if self.buffer:
+            self.frame(bytes(self.buffer))
+            self.buffer.clear()
+        self.frame(b"")
+        self.output.flush()
+        os.fsync(self.output.fileno())
+
+
+class DecryptedReader(io.RawIOBase):
+    def __init__(self, source, key, max_bytes):
+        self.source = source
+        self.cipher = AESGCM(key)
+        self.header = source.read(13)
+        if len(self.header) != 13 or self.header[:5] != b"OFCB1":
             raise ValueError("Invalid backup header")
-        counter = 0
-        while True:
-            length = src.read(4)
+        self.counter = 0
+        self.buffer = b""
+        self.finished = False
+        self.total = 0
+        self.max_bytes = max_bytes
+
+    def readable(self):
+        return True
+
+    def readinto(self, target):
+        if not target:
+            return 0
+        if not self.buffer and not self.finished:
+            length = self.source.read(4)
             if len(length) != 4:
                 raise ValueError("Truncated backup")
             size = struct.unpack(">I", length)[0]
             if not 16 <= size <= CHUNK + 16:
                 raise ValueError("Invalid backup frame")
-            sequence = struct.pack(">I", counter)
-            data = cipher.decrypt(header[5:] + sequence, src.read(size), header + sequence)
-            if not data:
-                if src.read(1):
+            sequence = struct.pack(">I", self.counter)
+            self.buffer = self.cipher.decrypt(
+                self.header[5:] + sequence, self.source.read(size), self.header + sequence
+            )
+            self.counter += 1
+            self.total += len(self.buffer)
+            if self.total > self.max_bytes:
+                raise ValueError("Restore archive exceeds operator limit")
+            if not self.buffer:
+                if self.source.read(1):
                     raise ValueError("Trailing backup content")
-                break
-            out.write(data)
-            counter += 1
+                self.finished = True
+        count = min(len(target), len(self.buffer))
+        target[:count] = self.buffer[:count]
+        self.buffer = self.buffer[count:]
+        return count
+
+
+def encrypt_file(source, destination, key):
+    with open(source, "rb") as src, open(destination, "xb") as out:
+        os.chmod(destination, 0o600)
+        writer = EncryptedWriter(out, key)
+        shutil.copyfileobj(src, writer, CHUNK)
+        writer.finish()
+
+
+def decrypt_file(source, destination, key):
+    # Compatibility helper for operators/tests. Restore itself streams directly to members.
+    with open(source, "rb") as src, open(destination, "xb") as out:
+        os.chmod(destination, 0o600)
+        with io.BufferedReader(DecryptedReader(src, key, 2**63 - 1)) as reader:
+            shutil.copyfileobj(reader, out, CHUNK)
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def referenced_assets(db, root):
@@ -98,57 +167,68 @@ def backup(destination, key_file):
     destination = Path(destination).resolve()
     if destination.is_relative_to(root):
         raise ValueError("Backups must be outside application storage")
+    if destination.exists():
+        raise ValueError("Backup destination exists")
     key = read_key(key_file)
-    with tempfile.TemporaryDirectory(prefix="ofc-backup-") as scratch:
-        scratch = Path(scratch)
-        snapshot = scratch / "db.sqlite3"
-        archive = scratch / "snapshot.tar"
-        with sqlite3.connect(settings.db_path, timeout=30) as guard:
+    # The only plaintext staging is the SQLite snapshot, on the backup filesystem.
+    # Keep the writer guard until all referenced immutable assets are copied.
+    with tempfile.TemporaryDirectory(prefix=".ofc-backup-", dir=destination.parent) as scratch:
+        snapshot = Path(scratch) / "db.sqlite3"
+        staging = Path(scratch) / "snapshot.ofcb.partial"
+        with closing(sqlite3.connect(settings.db_path, timeout=30)) as guard:
             guard.execute("BEGIN IMMEDIATE")
-            with sqlite3.connect(settings.db_path) as source, sqlite3.connect(snapshot) as target:
+            captured_at = time.time()
+            with (
+                closing(sqlite3.connect(settings.db_path)) as source,
+                closing(sqlite3.connect(snapshot)) as target,
+            ):
                 source.backup(target)
+            snapshot.chmod(0o600)
             assets = referenced_assets(guard, root)
             manifest = {
                 "format": 1,
                 "original_root": str(root),
-                "created_at": time.time(),
+                "created_at": captured_at,
                 "files": {},
             }
-            with tarfile.open(archive, "w") as tar:
-                tar.add(snapshot, arcname="db/ofc.sqlite3")
-                manifest["files"]["db/ofc.sqlite3"] = hashlib.sha256(
-                    snapshot.read_bytes()
-                ).hexdigest()
-                for path in sorted(assets):
-                    if not path.is_file():
-                        raise ValueError("Referenced asset missing; backup aborted")
-                    rel = str(path.relative_to(root))
-                    manifest["files"][rel] = hashlib.sha256(path.read_bytes()).hexdigest()
-                    tar.add(path, arcname=rel, recursive=False)
-                manifest_path = scratch / "manifest.json"
-                manifest_path.write_text(json.dumps(manifest, sort_keys=True))
-                tar.add(manifest_path, arcname="manifest.json")
+            with staging.open("xb") as output:
+                staging.chmod(0o600)
+                writer = EncryptedWriter(output, key)
+                with tarfile.open(fileobj=writer, mode="w|") as tar:
+                    tar.add(snapshot, arcname="db/ofc.sqlite3")
+                    manifest["files"]["db/ofc.sqlite3"] = file_sha256(snapshot)
+                    for path in sorted(assets):
+                        if not path.is_file():
+                            raise ValueError("Referenced asset missing; backup aborted")
+                        rel = str(path.relative_to(root))
+                        manifest["files"][rel] = file_sha256(path)
+                        tar.add(path, arcname=rel, recursive=False)
+                    data = json.dumps(manifest, sort_keys=True).encode()
+                    info = tarfile.TarInfo("manifest.json")
+                    info.size = len(data)
+                    tar.addfile(info, io.BytesIO(data))
+                writer.finish()
             guard.rollback()
-        staging = destination.with_name(destination.name + ".partial")
-        try:
-            if destination.exists():
-                raise ValueError("Backup destination exists")
-            encrypt_file(archive, staging, key)
-            os.replace(staging, destination)
-        finally:
-            staging.unlink(missing_ok=True)
+        # Atomic no-clobber publication; concurrent backups cannot replace each other.
+        os.link(staging, destination)
+        sync_directory(destination.parent)
+    archive_digest = file_sha256(destination)
     return {
         "operation": "backup",
         "seconds": round(time.monotonic() - started, 3),
         "bytes": destination.stat().st_size,
-        "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+        "sha256": archive_digest,
         "asset_count": len(assets),
         "rpo_snapshot_epoch": manifest["created_at"],
     }
 
 
-def restore(source, destination, key_file, runtime_root=None):
+def restore(
+    source, destination, key_file, runtime_root=None, *, max_bytes=128 * 1024**3, max_files=100_000
+):
     started = time.monotonic()
+    if max_bytes <= 0 or max_files <= 0:
+        raise ValueError("Restore limits must be positive")
     destination = Path(destination).resolve()
     runtime_root = Path(runtime_root) if runtime_root else destination
     if not runtime_root.is_absolute():
@@ -159,32 +239,48 @@ def restore(source, destination, key_file, runtime_root=None):
     # Stage beside destination: final rename is atomic on the same filesystem.
     with tempfile.TemporaryDirectory(prefix=".ofc-restore-", dir=destination.parent) as scratch:
         scratch = Path(scratch)
-        archive = scratch / "snapshot.tar"
         stage = scratch / "data"
         stage.mkdir(mode=0o700)
-        decrypt_file(source, archive, read_key(key_file))
-        with tarfile.open(archive) as tar:
-            names = set()
-            total = 0
-            for member in tar:
-                path = contained(stage / member.name, stage)
-                if not member.isfile() or member.name in names:
-                    raise ValueError("Invalid archive member")
-                names.add(member.name)
-                total += member.size
-                if total > 20 * 1024**3:
-                    raise ValueError("Restore size exceeds operator limit")
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with tar.extractfile(member) as src, path.open("xb") as out:
-                    shutil.copyfileobj(src, out)
-                path.chmod(0o600)
+        # Bound member bytes, member count, manifest and serialized tar overhead.
+        # Authentication of the final empty frame is mandatory even after tar EOF.
+        with (
+            open(source, "rb") as encrypted,
+            io.BufferedReader(
+                DecryptedReader(
+                    encrypted, read_key(key_file), max_bytes + max_files * 16384 + 32 * 1024**2
+                )
+            ) as reader,
+        ):
+            with tarfile.open(fileobj=reader, mode="r|") as tar:
+                names = set()
+                total = 0
+                for member in tar:
+                    path = contained(stage / member.name, stage)
+                    if not member.isfile() or member.name in names:
+                        raise ValueError("Invalid archive member")
+                    names.add(member.name)
+                    total += member.size
+                    if total > max_bytes or len(names) > max_files:
+                        raise ValueError("Restore size exceeds operator limit")
+                    if member.name == "manifest.json" and member.size > 16 * 1024**2:
+                        raise ValueError("Restore manifest exceeds operator limit")
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    with tar.extractfile(member) as src, path.open("xb") as out:
+                        path.chmod(0o600)
+                        shutil.copyfileobj(src, out, CHUNK)
+                        out.flush()
+                        os.fsync(out.fileno())
+            while reader.read(CHUNK):
+                pass
         manifest = json.loads((stage / "manifest.json").read_text())
+        if manifest.get("format") != 1:
+            raise ValueError("Unsupported backup format")
         if names != set(manifest["files"]) | {"manifest.json"}:
             raise ValueError("Backup file inventory mismatch")
         for rel, expected in manifest["files"].items():
-            if hashlib.sha256(contained(stage / rel, stage).read_bytes()).hexdigest() != expected:
+            if file_sha256(contained(stage / rel, stage)) != expected:
                 raise ValueError("Backup integrity mismatch")
-        with sqlite3.connect(stage / "db/ofc.sqlite3") as db:
+        with closing(sqlite3.connect(stage / "db/ofc.sqlite3")) as db, db:
             if (
                 db.execute("PRAGMA integrity_check").fetchone()[0] != "ok"
                 or db.execute("PRAGMA foreign_key_check").fetchall()
@@ -207,7 +303,11 @@ def restore(source, destination, key_file, runtime_root=None):
                 "UPDATE generation_jobs SET status='failed',outcome='restored_backup' WHERE status='running'"
             )
         (stage / "manifest.json").unlink()
-        os.replace(stage, destination)
+        for directory in sorted((p for p in stage.rglob("*") if p.is_dir()), reverse=True):
+            sync_directory(directory)
+        sync_directory(stage)
+        os.rename(stage, destination)
+        sync_directory(destination.parent)
     return {
         "operation": "restore",
         "seconds": round(time.monotonic() - started, 3),
@@ -247,13 +347,22 @@ def main():
         if name == "restore":
             p.add_argument("--destination", required=True)
             p.add_argument("--runtime-root")
+            p.add_argument("--max-bytes", type=int, default=128 * 1024**3)
+            p.add_argument("--max-files", type=int, default=100_000)
     p = sub.add_parser("reconcile")
     p.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     if args.command == "backup":
         result = backup(args.path, args.key_file)
     elif args.command == "restore":
-        result = restore(args.path, args.destination, args.key_file, args.runtime_root)
+        result = restore(
+            args.path,
+            args.destination,
+            args.key_file,
+            args.runtime_root,
+            max_bytes=args.max_bytes,
+            max_files=args.max_files,
+        )
     else:
         result = reconcile(args.apply)
     print(json.dumps(result, indent=2))
