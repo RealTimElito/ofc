@@ -347,6 +347,8 @@ def all_example_source_ids(db: Session) -> tuple[list[int], list[int], list[int]
         for r in db.query(SavedQuery).order_by(SavedQuery.id).all()
         if r.purpose in ("examples", "both")
     ]
+    if len(files) + len(docs) + len(queries) > 100:
+        raise ValueError("Too many examples for one context; select up to 100 sources explicitly")
     return files, docs, queries
 
 

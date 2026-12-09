@@ -1,5 +1,6 @@
 """Project boundaries apply in services and workers as well as HTTP handlers."""
 
+import asyncio
 import hashlib
 import secrets
 import time
@@ -198,19 +199,26 @@ async def authenticate_request(request, call_next):
     public = path in ("/api/health", "/api/ready", "/api/auth/login") or not path.startswith(
         "/api/"
     )
+
+    def authenticate():
+        if public:
+            return None
+        token = request.cookies.get("ofc_session", "")
+        with Session(get_engine()) as db:
+            session = db.get(BrowserSession, digest(token))
+            if not session or session.expires <= time.time():
+                raise HTTPException(401, "Login required")
+            principal = principal_for(db, session.user_id, session.project_id)
+            if request.method not in ("GET", "HEAD", "OPTIONS"):
+                csrf = request.headers.get("x-csrf-token", "")
+                if not secrets.compare_digest(digest(csrf), session.csrf_hash):
+                    raise HTTPException(403, "CSRF token required")
+            require_action(request, principal)
+            return principal
+
     try:
-        if not public:
-            token = request.cookies.get("ofc_session", "")
-            with Session(get_engine()) as db:
-                session = db.get(BrowserSession, digest(token))
-                if not session or session.expires <= time.time():
-                    raise HTTPException(401, "Login required")
-                p = principal_for(db, session.user_id, session.project_id)
-                if request.method not in ("GET", "HEAD", "OPTIONS"):
-                    csrf = request.headers.get("x-csrf-token", "")
-                    if not secrets.compare_digest(digest(csrf), session.csrf_hash):
-                        raise HTTPException(403, "CSRF token required")
-                require_action(request, p)
+        p = await asyncio.to_thread(authenticate)
+        if p:
             request.state.principal = p
         response = await call_next(request)
     except HTTPException as exc:
@@ -223,7 +231,8 @@ async def authenticate_request(request, call_next):
         ref = "/".join(part if part.isdecimal() else "_" for part in path.split("/")[3:])
         route = request.scope.get("route")
         action = request.method + " " + (route.path if route else "/api/denied")
-        audit(
+        await asyncio.to_thread(
+            audit,
             p or getattr(request.state, "login_principal", None),
             action,
             ref,
@@ -237,6 +246,7 @@ async def authenticate_request(request, call_next):
         json.dumps(
             {
                 "event": "http_request",
+                "timestamp": time.time(),
                 "correlation_id": cid,
                 "status": response.status_code,
                 "method": request.method,

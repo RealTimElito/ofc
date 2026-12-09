@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+git diff --exit-code
+git diff --cached --exit-code
+revision=$(git rev-parse HEAD)
+bundle="$(pwd)/release/ofc-${revision}"
+mkdir -p "$bundle/wheels"
+docker build --build-arg "OFC_COMMIT=$revision" -f docker/Dockerfile.api -t "ofc-api:$revision" .
+docker build -f docker/Dockerfile.ui -t "ofc-ui:$revision" .
+docker save "ofc-api:$revision" "ofc-ui:$revision" | gzip > "$bundle/images.tar.gz"
+git archive --format=tar.gz HEAD > "$bundle/source.tar.gz"
+"${OFC_PYTHON:-python3}" -m pip download --only-binary=:all: --require-hashes -r backend/requirements.txt -d "$bundle/wheels"
+cp production.env.example compose.production.yml compose.egress.yml "$bundle/"
+mkdir -p "$bundle/docker" "$bundle/docs"
+cp docker/nginx.production.conf "$bundle/docker/"
+cp docs/*.md "$bundle/docs/"
+BUNDLE_DIR="$bundle" OFC_REVISION="$revision" "${OFC_PYTHON:-python3}" - <<'PY'
+import json,os,subprocess,hashlib
+from pathlib import Path
+root=Path(os.environ['BUNDLE_DIR']);sha=os.environ['OFC_REVISION']
+images=json.loads(subprocess.check_output(['docker','image','inspect',f'ofc-api:{sha}',f'ofc-ui:{sha}']))
+manifest={'ofc_commit':sha,'platform':'linux/amd64','python':'3.12','images':[{'tags':i['RepoTags'],'id':i['Id']} for i in images],'model_artifacts':'Separately supplied; Qwen qualification is not included','files':{}}
+for p in sorted(root.rglob('*')):
+ if p.is_file():
+  digest=hashlib.file_digest(p.open('rb'),'sha256').hexdigest();manifest['files'][str(p.relative_to(root))]=digest
+(root/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+with (root/'SHA256SUMS').open('w') as out:
+ for p in sorted(root.rglob('*')):
+  if p.is_file() and p.name!='SHA256SUMS':out.write(hashlib.file_digest(p.open('rb'),'sha256').hexdigest()+'  '+str(p.relative_to(root))+'\n')
+print(root)
+PY

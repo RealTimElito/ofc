@@ -894,7 +894,10 @@ async def generate_report(report_id: int, body: GenerateIn, db: Session = Depend
     if not start_generate(
         report_id, stage, with_critique=body.with_critique, principal=db.info["principal"]
     ):
-        raise HTTPException(409, "Generation already in progress for this report")
+        raise HTTPException(
+            409,
+            "Generation capacity is occupied; wait for an active report or retry after cancellation",
+        )
     db.refresh(row)
     return _project_out(row)
 

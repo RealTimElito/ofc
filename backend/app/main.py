@@ -27,6 +27,15 @@ async def lifespan(_app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    import logging
+
+    logger = logging.getLogger("ofc")
+    if not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
     settings = get_settings()
     app = FastAPI(
         title="OFC — Offline Report Composer",

@@ -10,6 +10,7 @@ import os
 import platform
 import secrets
 import socket
+import sqlite3
 import ssl
 import subprocess
 import tempfile
@@ -26,6 +27,11 @@ def main():
     parser.add_argument("--api-image", required=True)
     parser.add_argument("--ui-image", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--diagnostic-without-nnp",
+        action="store_true",
+        help="Diagnostic only when the host cannot start no-new-privileges containers; does not qualify production",
+    )
     args = parser.parse_args()
     started = time.monotonic()
     result = {
@@ -35,8 +41,11 @@ def main():
         "real_model": False,
         "targets": "PROVISIONAL: 2 simultaneous jobs, 2 readers, burst 20; API p95 <2s; recovery <60s; snapshot RPO 0 committed transactions",
         "status": "failed",
+        "production_security_profile": not args.diagnostic_without_nnp,
     }
-    with tempfile.TemporaryDirectory(prefix="ofc-qualification-") as name:
+    trial_root = Path.home() / "ofc-qualification-trials"
+    trial_root.mkdir(exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="ofc-qualification-", dir=trial_root) as name:
         scratch = Path(name)
         for directory in ("data", "sources", "tls", "backups"):
             (scratch / directory).mkdir()
@@ -46,6 +55,9 @@ def main():
             __import__("base64").urlsafe_b64encode(secrets.token_bytes(32)).decode()
         )
         (scratch / "backup-key").chmod(0o600)
+        with sqlite3.connect(scratch / "sources/restore.sqlite3") as source:
+            source.execute("create table measurements(value int)")
+            source.execute("insert into measurements values (42)")
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -86,9 +98,21 @@ def main():
     read_only: true
     cap_drop: [ALL]
     command: [python, /stub.py]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/v1/models')"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
     volumes: [{ROOT}/scripts/stub_model.py:/stub.py:ro]
     networks: [private]
 """)
+        if args.diagnostic_without_nnp:
+            # Compose !override replaces the inherited option, only for this disposable trial.
+            text = override.read_text().replace(
+                "  api:\n", "  api:\n    security_opt: !override [no-new-privileges:false]\n"
+            )
+            text += "  migrate:\n    security_opt: !override [no-new-privileges:false]\n  ui:\n    security_opt: !override [no-new-privileges:false]\n"
+            override.write_text(text)
         env = {
             **os.environ,
             "OFC_API_IMAGE": args.api_image,
@@ -163,6 +187,7 @@ with Session(get_engine()) as db:
             jar = http.cookiejar.CookieJar()
             context = ssl.create_default_context(cafile=str(scratch / "tls/server.crt"))
             opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({}),
                 urllib.request.HTTPCookieProcessor(jar),
                 urllib.request.HTTPSHandler(context=context),
             )
@@ -195,6 +220,23 @@ with Session(get_engine()) as db:
                 request("/auth/project/2", {}, "POST")
 
             result["ready"] = request("/ready")
+            login("admin")
+            connector = request(
+                "/db/connections",
+                {"name": "restore-fixture", "dialect": "sqlite", "dsn": "/sources/restore.sqlite3"},
+            )
+            query = request(
+                "/db/queries",
+                {
+                    "connection_id": connector["id"],
+                    "name": "restore-fixture",
+                    "purpose": "results",
+                    "sql_text": "select value from measurements",
+                },
+            )
+            assert (
+                request(f"/db/queries/{query['id']}/preview", {}, "POST")["rows"][0]["value"] == 42
+            )
             login("author")
             boundary = "ofcsyntheticboundary"
             data = (
@@ -340,6 +382,11 @@ with Session(get_engine()) as db:
                     request(f"/reports/{r['id']}/evidence")["snapshot"]["sources"][0]["citation"]
                     == "S1"
                 )
+            login("admin")
+            assert (
+                request(f"/db/queries/{query['id']}/preview", {}, "POST")["rows"][0]["value"] == 42
+            )
+            result["restored_connector_decrypted"] = True
             result["fresh_instance_restore_seconds"] = round(time.monotonic() - restore_started, 3)
 
             result["status"] = "passed"

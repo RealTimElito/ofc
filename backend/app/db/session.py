@@ -5,6 +5,7 @@ from collections.abc import Generator
 from fastapi import Request
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.config import get_settings
 
@@ -19,6 +20,7 @@ def get_engine():
         _engine = create_engine(
             f"sqlite:///{get_settings().db_path}",
             connect_args={"check_same_thread": False, "timeout": 15},
+            poolclass=NullPool,
         )
 
         @event.listens_for(_engine, "connect")

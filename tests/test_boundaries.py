@@ -128,3 +128,71 @@ def test_claim_tuple_and_broken_citation():
         "Widgets 42 count 2026-Q4",
     ]:
         assert not validate_claims(claim, snap)["ok"], claim
+
+
+def test_frozen_query_snapshot_survives_source_change(app_env):
+    c, path = app_env
+    login(c)
+    source = path / "sources/frozen.sqlite3"
+    with sqlite3.connect(source) as db:
+        db.execute("create table results(metric text, value int, unit text, period text)")
+        db.execute("insert into results values ('Widgets',42,'count','2026-Q4')")
+    conn = c.post(
+        "/api/db/connections", json={"name": "frozen", "dialect": "sqlite", "dsn": str(source)}
+    ).json()
+    query = c.post(
+        "/api/db/queries",
+        json={
+            "connection_id": conn["id"],
+            "name": "frozen",
+            "purpose": "results",
+            "sql_text": "select * from results",
+        },
+    ).json()
+    report = c.post(
+        "/api/reports",
+        json={"title": "Frozen results", "query_ids": [query["id"]], "use_all_examples": False},
+    ).json()
+    result = c.post(f"/api/reports/{report['id']}/snapshot", json={"version": report["version"]})
+    assert result.status_code == 200, result.text
+    with sqlite3.connect(source) as db:
+        db.execute("update results set value=999")
+    evidence = c.get(f"/api/reports/{report['id']}/evidence").json()
+    assert evidence["snapshot"]["sources"][0]["values"]["value"] == 42
+    assert c.post(f"/api/db/queries/{query['id']}/preview").json()["rows"][0]["value"] == 999
+
+
+def test_publication_rejects_active_markdown_and_tampered_snapshot():
+    import hashlib
+    import json
+
+    snap = {"sources": [], "bindings": [], "errors": [], "pack": {}}
+    snap["digest"] = hashlib.sha256(json.dumps(snap, sort_keys=True).encode()).hexdigest()
+    assert validate_claims("Qualitative prose for human review.", snap)["ok"]
+    for body in (
+        '<b onclick="alert(1)">text</b>',
+        "![remote][ref]\n[ref]: https://example.invalid/x",
+        "[bad](javascript:alert(1))",
+    ):
+        assert not validate_claims(body, snap)["ok"]
+    snap["errors"] = ["tampered"]
+    assert any(i["code"] == "snapshot_integrity" for i in validate_claims("Text", snap)["issues"])
+
+
+def test_model_unavailable_still_reports_deterministic_checks(app_env):
+    from test_publication_jobs import create_report
+
+    c, _ = app_env
+    login(c, "author")
+    report = create_report(c)
+    report = c.post(
+        f"/api/reports/{report['id']}/snapshot", json={"version": report["version"]}
+    ).json()
+    report = c.patch(
+        f"/api/reports/{report['id']}",
+        json={"version": report["version"], "body_md": "Widgets 999 count in 2026-Q4. [S1]"},
+    ).json()
+    result = c.post(f"/api/reports/{report['id']}/check")
+    assert result.status_code == 200, result.text
+    assert "deterministic" in result.text.lower()
+    assert "llm" in result.text.lower() and "unavailable" in result.text.lower()

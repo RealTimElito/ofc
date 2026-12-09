@@ -179,3 +179,28 @@ def test_healthy_other_worker_is_not_orphan(app_env):
         job.lease_until = time.time() - 1
         db.commit()
     assert sweep_stale_jobs_on_startup() == 1
+
+
+def test_global_generation_capacity_is_durable(app_env):
+    c, _ = app_env
+    login(c, "author")
+    reports = [create_report(c) for _ in range(3)]
+    with Session(get_engine()) as db:
+        for i, report in enumerate(reports[:2]):
+            db.add(
+                GenerationJob(
+                    id=f"capacity-{i}",
+                    report_id=report["id"],
+                    workspace_id=2,
+                    actor_id=2,
+                    requested_version=1,
+                    requested_stage="full",
+                    stage="drafting",
+                    owner="other-worker",
+                    lease_until=time.time() + 30,
+                    status="running",
+                )
+            )
+        db.commit()
+    result = c.post(f"/api/reports/{reports[2]['id']}/generate", json={"stage": "full"})
+    assert result.status_code == 409 and "capacity" in result.text

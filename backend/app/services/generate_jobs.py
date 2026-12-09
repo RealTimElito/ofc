@@ -9,7 +9,7 @@ import json
 import time
 import uuid
 
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -159,7 +159,7 @@ async def _run_job(job_id, principal, stage, with_critique):
                 job = raw.get(GenerationJob, job_id)
                 report_id = job.report_id
             working = db.get(ReportProject, report_id)
-            snapshot = snapshot_sources(db, working)
+            snapshot = await asyncio.to_thread(snapshot_sources, db, working)
             working.snapshot_json = json.dumps(snapshot)
             db.expunge(working)  # all stages operate on a private candidate
 
@@ -235,6 +235,17 @@ def start_generate(report_id, stage, *, with_critique, principal):
         principal_for(db, principal.user_id, principal.project_id)
         report = db.get(ReportProject, report_id)
         if not report or report.workspace_id != principal.project_id:
+            return False
+        from app.config import get_settings
+
+        if (
+            db.scalar(
+                select(func.count())
+                .select_from(GenerationJob)
+                .where(GenerationJob.status == "running")
+            )
+            >= get_settings().ofc_max_active_jobs
+        ):
             return False
         job = GenerationJob(
             id=str(uuid.uuid4()),

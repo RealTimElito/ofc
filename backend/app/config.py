@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     ofc_project_quota_bytes: int = 100 * 1024 * 1024
     ofc_query_timeout_seconds: int = 5
     ofc_query_max_bytes: int = 1024 * 1024
+    ofc_max_active_jobs: int = 2
     ofc_context_tokens: int = 32768
 
     llm_base_url: str = "http://127.0.0.1:11434/v1"
