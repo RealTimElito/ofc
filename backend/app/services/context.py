@@ -250,14 +250,9 @@ def gather_documents_as(
         if as_role == "example" and is_stub_example(row.body_md or ""):
             continue
         if row.source_revision_id:
-            from app.models import ReportRevision
+            from .evidence import archive_revision
 
-            from .evidence import check_snapshot_access
-
-            revision = db.get(ReportRevision, row.source_revision_id)
-            if not revision:
-                raise ValueError("Archived revision unavailable")
-            check_snapshot_access(db, json.loads(revision.snapshot_json))
+            archive_revision(db, row)
         meta = f"format={row.format}"
         if row.filename:
             meta += f", file={row.filename}"
@@ -330,10 +325,28 @@ def dedupe_example_file_ids(db: Session, file_ids: list[int], document_ids: list
 
 def all_example_source_ids(db: Session) -> tuple[list[int], list[int], list[int]]:
     """Return (file_ids, document_ids, query_ids) for everything tagged as examples."""
+    from sqlalchemy import func
+
+    for model, column in (
+        (Document, Document.role),
+        (UploadedFile, UploadedFile.role),
+        (SavedQuery, SavedQuery.purpose),
+    ):
+        if (
+            db.query(func.count(model.id))
+            .filter(column.in_(("example", "both", "examples")))
+            .scalar()
+            > 100
+        ):
+            raise ValueError(
+                "Too many examples for one context; select up to 100 sources explicitly"
+            )
     docs = [
         r.id
-        for r in db.query(Document).order_by(Document.id).all()
-        if r.role in ("example", "both")
+        for r in db.query(Document.id)
+        .filter(Document.role.in_(("example", "both")))
+        .order_by(Document.id)
+        .all()
     ]
     library_names = _library_example_filenames(db, docs)
     files = [

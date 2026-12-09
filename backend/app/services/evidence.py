@@ -125,7 +125,8 @@ def snapshot_sources(db, report):
     return payload
 
 
-def check_snapshot_access(db, snapshot):
+def check_snapshot_access(db, snapshot, seen=None):
+    seen = set() if seen is None else seen
     models = {
         "uploaded_files": UploadedFile,
         "saved_queries": SavedQuery,
@@ -133,10 +134,43 @@ def check_snapshot_access(db, snapshot):
         "db_connections": DbConnection,
     }
     for source in snapshot.get("bindings", []):
-        if not db.get(models[source["kind"]], source["id"]):
+        row = db.get(models[source["kind"]], source["id"])
+        if not row:
             from fastapi import HTTPException
 
             raise HTTPException(403, "Snapshot source access was revoked; artifacts are withheld")
+        if isinstance(row, Document) and row.source_revision_id:
+            archive_revision(db, row, seen)
+
+
+def archive_revision(db, document, seen=None):
+    """An explicit archive share permits its exact revision, subject to all source grants.
+
+    This is the single narrow read outside revision workspace scope; access to the
+    document is checked first and immutable provenance must match it.
+    """
+    from fastapi import HTTPException
+    from sqlalchemy.orm import Session
+
+    from app.db.session import get_engine
+    from app.models import ReportRevision
+
+    if not db.get(Document, document.id):
+        raise HTTPException(403, "Archived document unavailable")
+    with Session(get_engine()) as raw:
+        revision = raw.get(ReportRevision, document.source_revision_id)
+        if (
+            not revision
+            or revision.workspace_id != document.workspace_id
+            or revision.report_id != document.source_report_id
+        ):
+            raise HTTPException(403, "Archived revision unavailable")
+        seen = set() if seen is None else seen
+        if revision.id in seen:
+            return revision
+        seen.add(revision.id)
+        check_snapshot_access(db, json.loads(revision.snapshot_json), seen)
+        return revision
 
 
 _NUM = re.compile(r"(?<![\w])[-+]?\d+(?:[.,]\d+)*(?:%|\b)")

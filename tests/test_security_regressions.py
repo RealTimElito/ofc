@@ -113,3 +113,110 @@ def test_share_revocation_withholds_snapshot_and_exports(app_env):
         "/export.docx",
     ):
         assert c.get(f"/api/reports/{report['id']}" + suffix).status_code == 403, suffix
+
+
+def test_model_prompts_and_style_cache_remain_project_scoped(app_env):
+    from unittest.mock import patch
+
+    from app.services.llm import LlmClient
+    from test_publication_jobs import wait_job
+
+    c, path = app_env
+    for user, project, sentinel in [
+        ("outsider", 3, "BETA_SENTINEL"),
+        ("author", 2, "ALPHA_SENTINEL"),
+    ]:
+        login(c, user, project)
+        content = (
+            sentinel
+            + "\n## Overview\nUse clear headings and complete paragraphs with concrete evidence. This synthetic example supplies layout and tone only and is deliberately long enough to qualify as a style reference."
+        ).encode()
+        assert (
+            c.post(
+                "/api/files", files={"file": ("identical.txt", content)}, data={"role": "example"}
+            ).status_code
+            == 200
+        )
+    report = c.post("/api/reports", json={"title": "Alpha style", "use_all_examples": True}).json()
+    captured = []
+
+    async def record(self, prompt, **kwargs):
+        captured.append(prompt)
+        return "Use clear headings, short sentences, and a concise concluding paragraph. Keep numerical claims tied to source evidence."
+
+    with patch.object(LlmClient, "chat", record):
+        assert (
+            c.post(
+                f"/api/reports/{report['id']}/generate", json={"stage": "style_notes"}
+            ).status_code
+            == 200
+        )
+        wait_job(c, report["id"])
+    assert captured and any("ALPHA_SENTINEL" in prompt for prompt in captured)
+    assert all("BETA_SENTINEL" not in prompt for prompt in captured)
+    cached = list((path / "data/style_cache/project_2").rglob("*.json"))
+    assert cached
+    assert all("BETA_SENTINEL" not in item.read_text() for item in cached)
+
+
+def test_shared_archive_rechecks_transitive_sources(app_env):
+    from test_publication_jobs import create_report
+
+    c, _ = app_env
+    login(c, "author")
+    report = create_report(c)
+    rid = report["id"]
+    fid = report["file_ids"][0]
+    report = c.post(f"/api/reports/{rid}/snapshot", json={"version": report["version"]}).json()
+    report = c.patch(
+        f"/api/reports/{rid}",
+        json={"version": report["version"], "body_md": "Widgets 42 count in 2026-Q4. [S1]"},
+    ).json()
+    assert (
+        c.post(f"/api/reports/{rid}/review", json={"version": report["version"]}).status_code == 200
+    )
+    login(c, "reviewer")
+    assert (
+        c.post(
+            f"/api/reports/{rid}/approve",
+            json={"version": report["version"], "resolution": "Verified synthetic evidence."},
+        ).status_code
+        == 200
+    )
+    login(c, "author")
+    did = c.post(f"/api/reports/{rid}/publish", json={"version": report["version"]}).json()[
+        "document_id"
+    ]
+    login(c)
+    grant = c.post(
+        "/api/admin/shares", json={"kind": "uploaded_files", "object_id": fid, "project_id": 3}
+    ).json()["id"]
+    assert (
+        c.post(
+            "/api/admin/shares", json={"kind": "documents", "object_id": did, "project_id": 3}
+        ).status_code
+        == 200
+    )
+    login(c, "outsider", 3)
+    response = c.get("/api/documents")
+    assert response.status_code == 200, response.text
+    assert any(d["id"] == did for d in response.json())
+    dependent = c.post(
+        "/api/reports",
+        json={
+            "title": "Shared archive dependent",
+            "document_ids": [did],
+            "use_all_examples": False,
+        },
+    ).json()
+    assert (
+        c.post(
+            f"/api/reports/{dependent['id']}/snapshot", json={"version": dependent["version"]}
+        ).status_code
+        == 200
+    )
+    login(c)
+    assert c.delete(f"/api/admin/shares/{grant}").status_code == 200
+    login(c, "outsider", 3)
+    assert c.get("/api/documents").status_code == 403
+    assert c.get(f"/api/reports/{dependent['id']}/evidence").status_code == 403

@@ -161,14 +161,9 @@ def _document_out(row: Document) -> DocumentOut:
     if row.source_revision_id:
         from sqlalchemy.orm import object_session
 
-        from app.models import ReportRevision
-        from app.services.evidence import check_snapshot_access
+        from app.services.evidence import archive_revision
 
-        db = object_session(row)
-        revision = db.get(ReportRevision, row.source_revision_id)
-        if not revision:
-            raise HTTPException(403, "Archived revision unavailable")
-        check_snapshot_access(db, json.loads(revision.snapshot_json))
+        archive_revision(object_session(row), row)
     from app.services.context import stub_example_reason
 
     reason = stub_example_reason(row.body_md or "")
