@@ -1,0 +1,10 @@
+{
+  "dialect": "postgresql",
+  "image": "postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73",
+  "version": "PostgreSQL 17.11 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "readonly_identity": "reader (SELECT only)",
+  "result_rows": 1,
+  "timeout_seconds": 1.019,
+  "recovery_query": "pass",
+  "total_seconds": 2.246
+}

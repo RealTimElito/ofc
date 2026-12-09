@@ -3,20 +3,22 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${OFC_API_IMAGE:?}" "${OFC_UI_IMAGE:?}"
 scanner=aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
-mkdir -p evidence
+scan_dir="${OFC_EVIDENCE_DIR:-evidence}"
+mkdir -p "$scan_dir"
 for component in api ui; do
   if [[ $component == api ]]; then target=$OFC_API_IMAGE; else target=$OFC_UI_IMAGE; fi
-  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /tmp/ofc-trivy-cache:/root/.cache/ "$scanner" image --scanners vuln --format json "$target" > "evidence/image-$component-final-audit.json"
-  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /tmp/ofc-trivy-cache:/root/.cache/ "$scanner" image --format cyclonedx "$target" > "evidence/image-$component-sbom.cdx.json"
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /tmp/ofc-trivy-cache:/root/.cache/ "$scanner" image --scanners vuln --format json "$target" > "$scan_dir/image-$component-final-audit.json"
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /tmp/ofc-trivy-cache:/root/.cache/ "$scanner" image --format cyclonedx "$target" > "$scan_dir/image-$component-sbom.cdx.json"
 done
 python3 - <<'PY'
-import json,collections
+import json,collections,os
 from pathlib import Path
+root=Path(os.environ.get("OFC_EVIDENCE_DIR","evidence"))
 summary={}
 for component in ('api','ui'):
- data=json.loads(Path(f'evidence/image-{component}-final-audit.json').read_text())
+ data=json.loads((root/f'image-{component}-final-audit.json').read_text())
  findings=[v for r in data.get('Results',[]) for v in r.get('Vulnerabilities',[])]
  summary[component]={'image':data['ArtifactName'],'image_id':data.get('Metadata',{}).get('ImageID'),'counts':dict(collections.Counter(v['Severity'] for v in findings)),'fixable_high_critical':[{'id':v['VulnerabilityID'],'package':v['PkgName'],'fixed':v['FixedVersion']} for v in findings if v['Severity'] in ('HIGH','CRITICAL') and v.get('FixedVersion')]}
-Path('evidence/image-scan-summary.json').write_text(json.dumps(summary,indent=2)+'\n')
+(root/'image-scan-summary.json').write_text(json.dumps(summary,indent=2)+'\n')
 print(json.dumps(summary,indent=2))
 PY

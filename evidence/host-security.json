@@ -1,0 +1,25 @@
+{
+  "hosts": [
+    "spock (192.168.3.40)"
+  ],
+  "docker_server": "29.8.0",
+  "docker_root": "/var/snap/docker/common/var-lib-docker",
+  "strict_profile_status": "blocked",
+  "command": "docker run --rm --network none --user 10001:10001 --security-opt no-new-privileges:true ofc-api:patched python -c 'print(123)'",
+  "result": "exit 255: exec /usr/local/bin/python: operation not permitted",
+  "isolated_option_checks": {
+    "non_root_only": "passed",
+    "read_only_root": "passed",
+    "cap_drop_all": "passed",
+    "no_new_privileges": "failed before process start",
+    "no_new_privileges_plus_apparmor_unconfined": "failed before process start"
+  },
+  "diagnostic_trials": "Explicitly disable only no-new-privileges on disposable services; cannot pass production security gate.",
+  "host_or_production_configuration_changed": false,
+  "next_action": "Host administrator repairs and qualifies no-new-privileges support; rerun the unmodified Compose production profile. Root cause is not yet established.",
+  "access_paths": [
+    "workspace exec",
+    "ssh spock"
+  ],
+  "independent_hosts": 1
+}

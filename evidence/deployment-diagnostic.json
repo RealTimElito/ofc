@@ -1,0 +1,25 @@
+{
+  "host": "spock",
+  "machine": "x86_64",
+  "model": "synthetic-fixture",
+  "real_model": false,
+  "targets": "PROVISIONAL: 2 simultaneous jobs, 2 readers, burst 20; API p95 <2s; recovery <60s; snapshot RPO 0 committed transactions",
+  "status": "failed",
+  "production_security_profile": false,
+  "ready": {
+    "status": "ready",
+    "schema": "0001_hardening",
+    "version": "0.2.0",
+    "commit": "c22d1ac5bd28ec83c21b1b99f9dd3fd3b8f89028-working"
+  },
+  "two_generation_seconds": 0.36,
+  "steady": {
+    "requests": 100,
+    "concurrency": 2,
+    "p50_ms": 16.97,
+    "p95_ms": 23.04,
+    "p99_ms": 62.9,
+    "errors": 0
+  },
+  "seconds": 127.977
+}

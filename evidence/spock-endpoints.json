@@ -1,0 +1,35 @@
+{
+  "source_host": "spock",
+  "target": "192.168.3.106",
+  "ports": {
+    "11434": "ConnectionRefusedError",
+    "4000": "ConnectionRefusedError",
+    "4100": "ConnectionRefusedError",
+    "80": "open",
+    "443": "open"
+  },
+  "qwen_ollama_tags": [
+    {
+      "name": "metalspork/qwen3.8-flash-next-ud:UD-Q3_K_XL",
+      "model": "metalspork/qwen3.8-flash-next-ud:UD-Q3_K_XL",
+      "modified_at": "2026-10-13T14:46:56.655301062Z",
+      "size": 90893896662,
+      "digest": "787b64214de3c13bb7caa2c603b861ffa4fc74f25a16354aaf34a85f4958c4ba",
+      "details": {
+        "parent_model": "metalspork/qwen3.8-flash-next-ud:UD-Q3_K_XL",
+        "format": "gguf",
+        "family": "qwen4exp",
+        "families": [
+          "qwen4exp"
+        ],
+        "parameter_size": "176.9B",
+        "quantization_level": "Q3_K_M",
+        "runner": "llamacpp"
+      },
+      "capabilities": [
+        "completion",
+        "vision"
+      ]
+    }
+  ]
+}

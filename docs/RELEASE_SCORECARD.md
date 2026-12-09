@@ -14,6 +14,11 @@ The exact candidate is the checkout's `git rev-parse HEAD`; the generated offlin
 | 5 · Offline operations/recovery | **Blocked on host security; partial diagnostic evidence** | Docker on Spock rejects `no-new-privileges` before process start. Diagnostic runs explicitly disable it; strict production profile remains intact. Previous-release rollback and full-size RPO/RTO remain untested |
 | 6 · Release qualification and decision | **Failed security gate / blocked acceptance** | API OS findings without fixes remain; independent review, coordinated real-model load and owner acceptance/go-live have not occurred |
 
+
+Recorded qualification of runtime source `f3d881cc31ae80472bb199239b49f8186d7c0eb6`: **40 pytest tests passed**, including both real database engines; two component tests and the author/reviewer/admin browser workflow passed. On Spock, the short synthetic trial completed two jobs in 0.725 seconds, steady-read p95 112 ms and 20-way burst p95 1,560 ms with zero read errors. API restart took 2.2 seconds; restoration and fresh-instance acceptance took 22.312 seconds. These are small-fixture observations with the diagnostic security override, not real-model or full-size guarantees. The final bundle includes a repeat against its exact image tags in its qualification directory.
+
+Application Python/npm audits and the web image report no known vulnerabilities. The API image scan reports **47 high, 60 medium, 69 low and 17 unknown package findings**, with no high/critical fix currently advertised for those remaining packages; this is a failed release security gate until independently assessed. No waiver is recorded.
+
 ## Required owner actions
 
 - **Host administrator:** repair/qualify Docker's `no-new-privileges` support on Spock and execute the unmodified production-profile trial; qualify persistent firewall rules for ingress and exact model/database destinations. Current Docker is the Snap build, version 29.8.0. No daemon or host security policy was changed during this task.

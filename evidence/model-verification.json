@@ -1,0 +1,38 @@
+{
+  "status": "blocked",
+  "requested": {
+    "host": "Spock",
+    "model_host": "Spark",
+    "model": "Qwen3.8-Flash-Next-UD",
+    "quantization": "UD-Q3_K_XL",
+    "transformer_placement": "GPU"
+  },
+  "verified_hosts": {
+    "spock": "spock",
+    "spark_documented_name": "data.local",
+    "spark_lan_ip": "192.168.3.106",
+    "spark_hostname": "data"
+  },
+  "observations": [
+    "SSH through Spock reached tim@data.local.",
+    "Spark live process inventory showed two /usr/lib/ollama/llama-server runners, host 127.0.0.1, ports 35101 and 41857, context 16384, parallel 1, inside the Ollama Kubernetes pod.",
+    "No independent llama/Qwen system or user service appeared in service inventory; Kubernetes inventory showed Ollama, not a standalone Qwen llama-server service.",
+    "Spark /home/tim/agentHub/k8s/litellm/config/config.yaml maps qwen3.8-flash-next-ud-UD-Q3_K_XL to ollama_chat/metalspork/qwen3.8-flash-next-ud:UD-Q3_K_XL through OLLAMA_API_BASE. This does not verify the requested standalone service.",
+    "Live LiteLLM config /app/config/config.yaml from ConfigMap litellm-config maps the Qwen catalog route to Ollama; OLLAMA_API_BASE=http://ollama.spockify.svc.cluster.local:11434.",
+    "Live services are ClusterIP: LiteLLM 10.152.183.231:4000, Ollama 10.152.183.116:11434, router 10.152.183.117:4100. The /v1 ingress uses spockify.eu and LiteLLM; no dedicated LAN-only inference route was identified.",
+    "From Spock, Spark LAN ports 11434/4000/4100 refuse connections; ports 80/443 accept connections. No credential was used or disclosed.",
+    "Qwen Ollama catalog tag exists, size 90893896662 bytes, catalog digest 787b64214de3c13bb7caa2c603b861ffa4fc74f25a16354aaf34a85f4958c4ba. Catalog metadata says Q3_K_M and qwen4exp, which does not establish exact UD-Q3_K_XL provenance or a GGUF checksum. /api/show did not return usable metadata.",
+    "Read-only /api/ps showed gpt-oss:20b and gpt-oss:120b resident, not the requested Qwen. No model was loaded or unloaded.",
+    "Qwen LiteLLM route config sets num_ctx=262144. This is not a measured per-active-request context for a running Qwen service."
+  ],
+  "verified_endpoint": null,
+  "model_id_from_requested_endpoint": null,
+  "gguf_sha256": null,
+  "llama_cpp_build": null,
+  "gpu_placement": null,
+  "host_resident_tensors": "unverified",
+  "context_per_active_request": null,
+  "real_model_requests_sent": 0,
+  "next_action": "Owner identifies an existing authorized LAN-only Qwen endpoint or approves a separately reviewed listener/proxy configuration. Verify exact model/artifact/build/GPU tensors and one short synthetic OFC request from Spock. Then coordinate a sustained-load window and record Spockify activity; no such load has been run.",
+  "production_services_changed": false
+}

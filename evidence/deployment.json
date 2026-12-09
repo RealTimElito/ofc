@@ -1,0 +1,98 @@
+{
+  "host": "spock",
+  "machine": "x86_64",
+  "model": "synthetic-fixture",
+  "real_model": false,
+  "targets": "PROVISIONAL: 2 simultaneous jobs, 2 readers, burst 20; API p95 <2s; recovery <60s; snapshot RPO 0 committed transactions",
+  "status": "passed",
+  "production_security_profile": false,
+  "ready": {
+    "status": "ready",
+    "schema": "0001_hardening",
+    "version": "0.2.0",
+    "commit": "f3d881cc31ae80472bb199239b49f8186d7c0eb6"
+  },
+  "two_generation_seconds": 0.725,
+  "steady": {
+    "requests": 100,
+    "concurrency": 2,
+    "p50_ms": 42.48,
+    "p95_ms": 112.38,
+    "p99_ms": 206.54,
+    "errors": 0
+  },
+  "burst": {
+    "requests": 100,
+    "concurrency": 20,
+    "p50_ms": 320.49,
+    "p95_ms": 1559.78,
+    "p99_ms": 1891.64,
+    "errors": 0
+  },
+  "container_stats": [
+    "{\"BlockIO\":\"13.2MB / 6.79MB\",\"CPUPerc\":\"0.09%\",\"Container\":\"1062d223d2ee2266629602f35ef1b9db90743aa13437ac298a6d169791f96b82\",\"ID\":\"1062d223d2ee\",\"MemPerc\":\"12.57%\",\"MemUsage\":\"128.7MiB / 1GiB\",\"Name\":\"ofc-trial-119ad1dd-api-1\",\"NetIO\":\"201kB / 589kB\",\"PIDs\":\"38\"}",
+    "{\"BlockIO\":\"0B / 0B\",\"CPUPerc\":\"0.01%\",\"Container\":\"5483a9f4dfe7c63072e111192e352b3da42c04bd90a879376d6624a415eff824\",\"ID\":\"5483a9f4dfe7\",\"MemPerc\":\"0.01%\",\"MemUsage\":\"10.63MiB / 122.7GiB\",\"Name\":\"ofc-trial-119ad1dd-stub-1\",\"NetIO\":\"19.1kB / 3.34kB\",\"PIDs\":\"1\"}",
+    "{\"BlockIO\":\"6.67MB / 0B\",\"CPUPerc\":\"0.00%\",\"Container\":\"f23c9fcd44b62ccc8c33020008af4bd3146994738b753c45e748569a63d18df7\",\"ID\":\"f23c9fcd44b6\",\"MemPerc\":\"7.67%\",\"MemUsage\":\"9.82MiB / 128MiB\",\"Name\":\"ofc-trial-119ad1dd-ui-1\",\"NetIO\":\"960kB / 1.36MB\",\"PIDs\":\"3\"}"
+  ],
+  "backup": {
+    "operation": "backup",
+    "seconds": 0.045,
+    "bytes": 215093,
+    "sha256": "d853c8c7e23d391e41a26bc5acca8fde02cbff657fe167abf7b0f82a0250b0a9",
+    "asset_count": 1,
+    "rpo_snapshot_epoch": 1796847385.6724505
+  },
+  "restart_seconds": 2.2,
+  "metrics": {
+    "version": "0.2.0",
+    "commit": "f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+    "db_bytes": 204800,
+    "disk_free_bytes": 111647977472,
+    "disk_used_ratio": 0.8354592675321026,
+    "jobs": {
+      "succeeded": 2
+    },
+    "oldest_running_created_at": null,
+    "llm": {
+      "requests": 0,
+      "failures": 0,
+      "latency_seconds_total": 0.0,
+      "prompt_tokens_reported": 0,
+      "completion_tokens_reported": 0,
+      "requests_with_reported_usage": 0,
+      "input_tokens_estimated": 0,
+      "last_success_epoch": null
+    },
+    "llm_availability": "probe using /api/llm/ping-default",
+    "tokens": {
+      "reported": null,
+      "estimate_method": "UTF-8 byte upper bound plus 256 framing tokens"
+    },
+    "limits": {
+      "query_concurrency_per_process": 2,
+      "upload_bytes": 10485760
+    }
+  },
+  "private_networks": {
+    "ingress": {
+      "name": "ofc-trial-119ad1dd_ingress",
+      "driver": "bridge",
+      "ipam": {}
+    },
+    "private": {
+      "name": "ofc-trial-119ad1dd_private",
+      "ipam": {},
+      "internal": true
+    }
+  },
+  "internet_egress_denied": true,
+  "restore": {
+    "operation": "restore",
+    "seconds": 0.028,
+    "asset_count": 1,
+    "rpo_snapshot_epoch": 1796847385.6724505
+  },
+  "restored_connector_decrypted": true,
+  "fresh_instance_restore_seconds": 22.312,
+  "seconds": 47.977
+}

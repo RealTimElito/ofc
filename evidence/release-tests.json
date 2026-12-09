@@ -1,0 +1,154 @@
+{
+  "commit": "f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+  "synthetic_model": true,
+  "full": true,
+  "production_security_profile": false,
+  "results": [
+    {
+      "command": [
+        "/tmp/ofc-hardening-venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "backend",
+        "scripts",
+        "tests"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 0.019,
+      "log": "release-test-00.log"
+    },
+    {
+      "command": [
+        "/tmp/ofc-hardening-venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--junitxml=evidence/pytest.xml"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 38.978,
+      "log": "release-test-01.log"
+    },
+    {
+      "command": [
+        "npm",
+        "ci"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "seconds": 1.118,
+      "log": "release-test-02.log"
+    },
+    {
+      "command": [
+        "npm",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "seconds": 2.452,
+      "log": "release-test-03.log"
+    },
+    {
+      "command": [
+        "npm",
+        "test"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "seconds": 0.994,
+      "log": "release-test-04.log"
+    },
+    {
+      "command": [
+        "npx",
+        "playwright",
+        "test"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "seconds": 6.2,
+      "log": "release-test-05.log"
+    },
+    {
+      "command": [
+        "/tmp/ofc-hardening-venv/bin/python",
+        "-m",
+        "pip_audit",
+        "--local",
+        "--format",
+        "json",
+        "--output",
+        "/mnt/8TB1/tim/gigglebyte/ofc-hardening/evidence/python-audit-after.json"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 0.509,
+      "log": "release-test-06.log"
+    },
+    {
+      "command": [
+        "npm",
+        "audit",
+        "--audit-level=low"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "seconds": 0.421,
+      "log": "release-test-07.log"
+    },
+    {
+      "command": [
+        "docker",
+        "build",
+        "--build-arg",
+        "OFC_COMMIT=f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+        "-f",
+        "docker/Dockerfile.api",
+        "-t",
+        "ofc-api:f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+        "."
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 24.421,
+      "log": "release-test-08.log"
+    },
+    {
+      "command": [
+        "docker",
+        "build",
+        "-f",
+        "docker/Dockerfile.ui",
+        "-t",
+        "ofc-ui:f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+        "."
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 0.455,
+      "log": "release-test-09.log"
+    },
+    {
+      "command": [
+        "/tmp/ofc-hardening-venv/bin/python",
+        "scripts/deployment_trial.py",
+        "--api-image",
+        "ofc-api:f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+        "--ui-image",
+        "ofc-ui:f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+        "--output",
+        "evidence/deployment.json",
+        "--diagnostic-without-nnp"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "seconds": 59.351,
+      "log": "release-test-10.log"
+    }
+  ]
+}

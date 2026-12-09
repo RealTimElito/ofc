@@ -389,6 +389,8 @@ with Session(get_engine()) as db:
             result["restored_connector_decrypted"] = True
             result["fresh_instance_restore_seconds"] = round(time.monotonic() - restore_started, 3)
 
+            assert result["restart_seconds"] < 60
+            assert result["fresh_instance_restore_seconds"] < 60
             result["status"] = "passed"
         finally:
             result["seconds"] = round(time.monotonic() - started, 3)
