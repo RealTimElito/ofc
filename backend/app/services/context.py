@@ -219,8 +219,12 @@ def gather_files_as(
     for fid in file_ids:
         row = db.get(UploadedFile, fid)
         if not row:
-            continue
-        text = read_upload_text(Path(row.stored_path))
+            raise ValueError("Selected input unavailable")
+        from app.config import get_settings
+
+        from .ingestion import contained
+
+        text = read_upload_text(contained(Path(row.stored_path), get_settings().uploads_dir))
         if as_role == "example" and is_stub_example(text):
             continue
         parts.append(
@@ -245,6 +249,15 @@ def gather_documents_as(
             continue
         if as_role == "example" and is_stub_example(row.body_md or ""):
             continue
+        if row.source_revision_id:
+            from app.models import ReportRevision
+
+            from .evidence import check_snapshot_access
+
+            revision = db.get(ReportRevision, row.source_revision_id)
+            if not revision:
+                raise ValueError("Archived revision unavailable")
+            check_snapshot_access(db, json.loads(revision.snapshot_json))
         meta = f"format={row.format}"
         if row.filename:
             meta += f", file={row.filename}"
@@ -277,8 +290,8 @@ def gather_queries_as(
                 # still run as markdown table / rows
                 pass
             md = query_as_markdown(conn, saved)
-        except Exception as exc:  # noqa: BLE001
-            md = f"### Query: {saved.name}\n\n_Error running query: {exc}_"
+        except Exception:  # noqa: BLE001
+            md = f"### Query: {saved.name}\n\n[INCOMPLETE EVIDENCE: query failed]"
         parts.append(md if md.startswith("###") else _as_context_block(f"Query ({as_role})", md))
     return parts
 
@@ -298,9 +311,7 @@ def _library_example_filenames(db: Session, document_ids: list[int] | None = Non
     return names
 
 
-def dedupe_example_file_ids(
-    db: Session, file_ids: list[int], document_ids: list[int]
-) -> list[int]:
+def dedupe_example_file_ids(db: Session, file_ids: list[int], document_ids: list[int]) -> list[int]:
     """Prefer library docs over uploads that mirror the same filename."""
     library_names = _library_example_filenames(db, document_ids)
     if not library_names:

@@ -1,3 +1,5 @@
+import AdminPage from "./pages/AdminPage";
+import SessionGate from "./SessionGate";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import AboutPage from "./pages/AboutPage";
 import ReportsPage from "./pages/ReportsPage";
@@ -15,6 +17,7 @@ function MainShell() {
         <Route path="/reports/:id" element={<ReportEditorPage />} />
         <Route path="/sources" element={<SourcesPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/admin" element={<AdminPage />} />
         <Route path="/about" element={<AboutPage />} />
       </Routes>
     </main>
@@ -23,7 +26,7 @@ function MainShell() {
 
 export default function App() {
   return (
-    <div className="app-shell">
+    <SessionGate><div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
           OFC
@@ -35,11 +38,12 @@ export default function App() {
           </NavLink>
           <NavLink to="/sources">Sources</NavLink>
           <NavLink to="/settings">LLM &amp; settings</NavLink>
+          <NavLink to="/admin">Administration</NavLink>
           <NavLink to="/about">About</NavLink>
         </nav>
-        <div className="airgap-badge">Air-gapped mode · local endpoints only</div>
+        <div className="airgap-badge">Offline operation · approved endpoints</div>
       </aside>
       <MainShell />
-    </div>
+    </div></SessionGate>
   );
 }

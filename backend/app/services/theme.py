@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import multiprocessing
 import shutil
 from pathlib import Path
 from typing import Any, Optional
@@ -13,7 +14,11 @@ from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
+from app.services.ingestion import validate_docx, validate_image
+from app.services.render_policy import clean_theme
+
 THEME_KEYS = (
+    "asset_version",
     "heading_font",
     "body_font",
     "header_text",
@@ -35,6 +40,7 @@ _EMU_PER_INCH = 914400.0
 
 def empty_theme() -> dict[str, Any]:
     return {
+        "asset_version": None,
         "heading_font": None,
         "body_font": None,
         "header_text": "",
@@ -87,10 +93,11 @@ def parse_theme_json(raw: Optional[str]) -> dict[str, Any]:
     for key in THEME_KEYS:
         if key in data and data[key] is not None:
             theme[key] = data[key]
-    return theme
+    return {**empty_theme(), **clean_theme(theme)}
 
 
 def theme_to_json(theme: dict[str, Any]) -> str:
+    theme = clean_theme(theme)
     return json.dumps({k: theme.get(k) for k in THEME_KEYS}, ensure_ascii=False)
 
 
@@ -170,6 +177,7 @@ def _save_first_image(part, dest: Path) -> Optional[str]:
             continue
         if not blob:
             continue
+        validate_image(blob)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest = dest.with_suffix(_image_ext(content_type, blob))
         dest.write_bytes(blob)
@@ -177,13 +185,14 @@ def _save_first_image(part, dest: Path) -> Optional[str]:
     return None
 
 
-def extract_theme_from_docx(
+def _extract_theme_from_docx(
     docx_path: Path,
     assets_dir: Path,
     *,
     source_label: str = "",
 ) -> dict[str, Any]:
     """Read fonts, header/footer text, logos, margins, and sizes from a .docx."""
+    validate_docx(docx_path)
     if assets_dir.exists():
         shutil.rmtree(assets_dir)
     assets_dir.mkdir(parents=True, exist_ok=True)
@@ -243,13 +252,9 @@ def extract_theme_from_docx(
         if ft:
             footer_texts.append(ft)
         if header_logo is None:
-            header_logo = _save_first_image(
-                header.part, assets_dir / "header_logo"
-            )
+            header_logo = _save_first_image(header.part, assets_dir / "header_logo")
         if footer_logo is None:
-            footer_logo = _save_first_image(
-                footer.part, assets_dir / "footer_logo"
-            )
+            footer_logo = _save_first_image(footer.part, assets_dir / "footer_logo")
 
     theme["header_text"] = header_texts[0] if header_texts else ""
     theme["footer_text"] = footer_texts[0] if footer_texts else ""
@@ -379,3 +384,41 @@ def apply_theme_to_document(
         theme.get("footer_logo"),
         align=WD_PARAGRAPH_ALIGNMENT.CENTER,
     )
+
+
+def _theme_worker(path, assets, label, pipe):
+    from .ingestion import parser_limits
+
+    try:
+        parser_limits()
+        pipe.send((True, _extract_theme_from_docx(Path(path), Path(assets), source_label=label)))
+    except Exception:
+        pipe.send((False, "Invalid or over-budget Word theme"))
+    finally:
+        pipe.close()
+
+
+def extract_theme_from_docx(docx_path: Path, assets_dir: Path, *, source_label: str = ""):
+    """Apply the same process, memory and wall-time bounds as document extraction."""
+    ctx = multiprocessing.get_context("spawn")
+    parent, child = ctx.Pipe(False)
+    worker = ctx.Process(
+        target=_theme_worker, args=(str(docx_path), str(assets_dir), source_label, child)
+    )
+    worker.start()
+    child.close()
+    try:
+        if not parent.poll(8):
+            raise ValueError("Theme parsing deadline exceeded")
+        ok, value = parent.recv()
+        if not ok:
+            raise ValueError(value)
+        return value
+    except Exception:
+        shutil.rmtree(assets_dir, ignore_errors=True)
+        raise
+    finally:
+        if worker.is_alive():
+            worker.terminate()
+        worker.join()
+        parent.close()

@@ -14,15 +14,12 @@ from docx.shared import Pt, RGBColor
 
 from app.services.theme import apply_theme_to_document, empty_theme, theme_has_visuals
 
-
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 _UL_RE = re.compile(r"^(\s*)([-*+])\s+(.*)$")
 _OL_RE = re.compile(r"^(\s*)(\d+)[.)]\s+(.*)$")
 _HR_RE = re.compile(r"^(\*{3,}|-{3,}|_{3,})\s*$")
 _TABLE_SEP_RE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$")
-_INLINE_RE = re.compile(
-    r"(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\([^)]+\))"
-)
+_INLINE_RE = re.compile(r"(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\([^)]+\))")
 _LEADING_H1_RE = re.compile(r"^#\s+(.+?)\s*$")
 
 
@@ -216,8 +213,10 @@ def markdown_to_docx_bytes(
                 i += 1
             continue
 
-        if stripped.startswith("|") and i + 1 < len(lines) and _TABLE_SEP_RE.match(
-            lines[i + 1].strip()
+        if (
+            stripped.startswith("|")
+            and i + 1 < len(lines)
+            and _TABLE_SEP_RE.match(lines[i + 1].strip())
         ):
             flush_para()
             header = _split_table_row(stripped)
@@ -227,9 +226,7 @@ def markdown_to_docx_bytes(
                 rows.append(_split_table_row(lines[i]))
                 i += 1
             if header:
-                _add_table(
-                    doc, header, rows, body_font=body_font, size_pt=float(body_size)
-                )
+                _add_table(doc, header, rows, body_font=body_font, size_pt=float(body_size))
             continue
 
         if not stripped:
@@ -265,9 +262,7 @@ def markdown_to_docx_bytes(
         if ul:
             flush_para()
             p = doc.add_paragraph(style="List Bullet")
-            _add_inline_runs(
-                p, ul.group(3), body_font=body_font, size_pt=float(body_size)
-            )
+            _add_inline_runs(p, ul.group(3), body_font=body_font, size_pt=float(body_size))
             i += 1
             continue
 
@@ -275,9 +270,7 @@ def markdown_to_docx_bytes(
         if ol:
             flush_para()
             p = doc.add_paragraph(style="List Number")
-            _add_inline_runs(
-                p, ol.group(3), body_font=body_font, size_pt=float(body_size)
-            )
+            _add_inline_runs(p, ol.group(3), body_font=body_font, size_pt=float(body_size))
             i += 1
             continue
 

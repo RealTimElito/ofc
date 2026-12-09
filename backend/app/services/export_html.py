@@ -11,6 +11,8 @@ from typing import Any, Optional
 import markdown as md
 
 from app.services.export_docx import strip_redundant_title_heading
+from app.services.ingestion import contained, validate_image
+from app.services.render_policy import clean_html, clean_theme
 from app.services.theme import empty_theme, theme_has_visuals
 
 
@@ -25,7 +27,9 @@ def _data_uri(path: Path) -> Optional[str]:
     if not path.is_file():
         return None
     mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    payload = base64.b64encode(path.read_bytes()).decode("ascii")
+    blob = path.read_bytes()
+    validate_image(blob)
+    payload = base64.b64encode(blob).decode("ascii")
     return f"data:{mime};base64,{payload}"
 
 
@@ -37,9 +41,7 @@ def _chrome_block(
 ) -> str:
     parts: list[str] = []
     if logo_uri:
-        parts.append(
-            f'<img class="theme-logo" src="{logo_uri}" alt="" />'
-        )
+        parts.append(f'<img class="theme-logo" src="{logo_uri}" alt="" />')
     if text.strip():
         parts.append(f"<span>{html.escape(text.strip())}</span>")
     if not parts:
@@ -55,9 +57,9 @@ def render_html_export(
     theme_assets_dir: Optional[Path] = None,
 ) -> str:
     """Return a standalone HTML document for download / offline viewing."""
-    theme = {**empty_theme(), **(theme or {})}
+    theme = {**empty_theme(), **clean_theme(theme or {})}
     body_md = strip_redundant_title_heading(title, body_md or "")
-    body = md.markdown(body_md, extensions=["tables", "fenced_code"])
+    body = clean_html(md.markdown(body_md, extensions=["tables", "fenced_code"]))
     safe_title = html.escape(title or "Report")
 
     body_font = _css_font_stack(theme.get("body_font"), "Georgia, serif")
@@ -73,6 +75,7 @@ def render_html_export(
     pad_bottom = theme.get("margin_bottom_in")
     pad_left = theme.get("margin_left_in")
     pad_right = theme.get("margin_right_in")
+
     # Convert inches → rem-ish padding when theme set margins; else defaults.
     def _pad(inches: Any, default_rem: float) -> str:
         if inches is None:
@@ -82,18 +85,15 @@ def render_html_export(
         except (TypeError, ValueError):
             return f"{default_rem}rem"
 
-    padding = (
-        f"{_pad(pad_top, 2)} {_pad(pad_right, 1)} "
-        f"{_pad(pad_bottom, 2)} {_pad(pad_left, 1)}"
-    )
+    padding = f"{_pad(pad_top, 2)} {_pad(pad_right, 1)} {_pad(pad_bottom, 2)} {_pad(pad_left, 1)}"
 
     assets = theme_assets_dir or Path(".")
     header_logo = None
     footer_logo = None
     if theme.get("header_logo"):
-        header_logo = _data_uri(assets / str(theme["header_logo"]))
+        header_logo = _data_uri(contained(assets / str(theme["header_logo"]), assets))
     if theme.get("footer_logo"):
-        footer_logo = _data_uri(assets / str(theme["footer_logo"]))
+        footer_logo = _data_uri(contained(assets / str(theme["footer_logo"]), assets))
 
     header_html = _chrome_block(
         theme.get("header_text") or "",
@@ -114,6 +114,7 @@ def render_html_export(
 
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/>
 <title>{safe_title}</title>
 <style>
 body{{font-family:{body_font};font-size:{float(body_size)}pt;max-width:720px;margin:0 auto;padding:{padding};line-height:1.55;color:#1a1a1a}}

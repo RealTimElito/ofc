@@ -13,7 +13,6 @@ import re
 from pathlib import Path
 from typing import Optional
 
-
 _SAFE_KEY = re.compile(r"^[a-f0-9]{16,64}$")
 
 

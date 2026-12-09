@@ -6,21 +6,9 @@ from pathlib import Path
 
 MAX_FILE_CHARS = 80_000
 
-TEXT_SUFFIXES = {
-    ".txt",
-    ".md",
-    ".markdown",
-    ".csv",
-    ".tsv",
-    ".json",
-    ".yaml",
-    ".yml",
-    ".xml",
-    ".html",
-    ".htm",
-    ".log",
-    ".rst",
-}
+from .ingestion import TEXT_TYPES
+
+TEXT_SUFFIXES = TEXT_TYPES
 
 
 def _truncate(text: str) -> str:
@@ -43,21 +31,26 @@ def extract_docx(path: Path) -> str:
             cells = [cell.text.strip() for cell in row.cells]
             if any(cells):
                 parts.append(" | ".join(cells))
-    return _truncate("\n\n".join(parts))
+    text = "\n\n".join(parts)
+    if len(text) > MAX_FILE_CHARS:
+        raise ValueError("Extracted text budget exceeded")
+    return text
 
 
 def read_upload_text(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix in TEXT_SUFFIXES:
-        raw = path.read_text(encoding="utf-8", errors="replace")
+        from .ingestion import validate_upload
+
+        raw = validate_upload(path)
         return _truncate(raw)
     if suffix == ".docx":
         try:
-            return extract_docx(path)
-        except Exception as exc:  # noqa: BLE001
-            return f"[Could not read Word document {path.name}: {exc}]"
+            from .ingestion import validate_upload
+
+            return validate_upload(path)
+        except Exception:  # noqa: BLE001
+            raise ValueError("Word document unavailable or invalid") from None
     if suffix == ".doc":
-        return (
-            f"[Legacy .doc is not supported inline. Convert to .docx or .md: {path.name}]"
-        )
+        return f"[Legacy .doc is not supported inline. Convert to .docx or .md: {path.name}]"
     return f"[Binary or unsupported file skipped for inline context: {path.name}]"

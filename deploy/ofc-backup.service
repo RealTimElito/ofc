@@ -1,0 +1,14 @@
+[Unit]
+Description=OFC encrypted consistent backup
+[Service]
+Type=oneshot
+User=ofc
+Group=ofc
+EnvironmentFile=/etc/ofc/backup.env
+WorkingDirectory=/opt/ofc
+ExecStart=/opt/ofc/bin/ofc-backup
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ofc /var/backups/ofc

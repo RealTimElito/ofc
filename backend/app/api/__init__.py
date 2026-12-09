@@ -47,16 +47,15 @@ from app.models import (
     SavedQuery,
     UploadedFile,
 )
+from app.security import cache_dir
 from app.services.crypto import encrypt_secret
 from app.services.db_connector import run_query
-from app.services.docs import read_upload_text
 from app.services.export_docx import markdown_to_docx_bytes
 from app.services.export_html import render_html_export
 from app.services.generate_jobs import (
     ACTIVE_STATUSES,
     is_job_active,
     job_snapshot,
-    reconcile_report_job,
     request_cancel,
     start_generate,
 )
@@ -92,9 +91,20 @@ def _theme_out(p: ReportProject) -> ReportTheme:
 
 
 def _project_out(p: ReportProject) -> ReportProjectOut:
+    from sqlalchemy.orm import object_session
+
+    from app.services.evidence import check_snapshot_access
+
+    db = object_session(p)
+    if db and "principal" in db.info:
+        check_snapshot_access(db, json.loads(p.snapshot_json or "{}"))
     return ReportProjectOut(
         id=p.id,
         title=p.title,
+        version=p.version,
+        editorial_status=p.editorial_status,
+        current_revision_id=p.current_revision_id,
+        owner_id=p.owner_id,
         brief=p.brief,
         file_ids=json.loads(p.file_ids_json or "[]"),
         query_ids=json.loads(p.query_ids_json or "[]"),
@@ -136,7 +146,7 @@ def _invalidate_style_after_examples_changed(db: Session) -> int:
 
     settings = get_settings()
     settings.ensure_dirs()
-    cleared_files = clear_style_cache(settings.style_cache_dir)
+    cleared_files = clear_style_cache(cache_dir(db))
     for project in db.query(ReportProject).all():
         _clear_project_style_notes(project)
     db.commit()
@@ -148,6 +158,17 @@ def _role_includes_examples(role: str | None) -> bool:
 
 
 def _document_out(row: Document) -> DocumentOut:
+    if row.source_revision_id:
+        from sqlalchemy.orm import object_session
+
+        from app.models import ReportRevision
+        from app.services.evidence import check_snapshot_access
+
+        db = object_session(row)
+        revision = db.get(ReportRevision, row.source_revision_id)
+        if not revision:
+            raise HTTPException(403, "Archived revision unavailable")
+        check_snapshot_access(db, json.loads(revision.snapshot_json))
     from app.services.context import stub_example_reason
 
     reason = stub_example_reason(row.body_md or "")
@@ -174,9 +195,7 @@ def _unlink_library_docx(stored: str | None) -> None:
     path = Path(stored)
     settings = get_settings()
     try:
-        if path.is_file() and path.resolve().is_relative_to(
-            settings.library_docx_dir.resolve()
-        ):
+        if path.is_file() and path.resolve().is_relative_to(settings.library_docx_dir.resolve()):
             path.unlink()
     except OSError:
         pass
@@ -185,10 +204,10 @@ def _unlink_library_docx(stored: str | None) -> None:
 def _delete_document_row(db: Session, row: Document) -> bool:
     """Delete a library document and its durable docx copy. Returns was_example."""
     was_example = _role_includes_examples(row.role)
-    stored = getattr(row, "stored_docx_path", None)
+    getattr(row, "stored_docx_path", None)
     db.delete(row)
     db.flush()
-    _unlink_library_docx(stored)
+    # Unreferenced files are removed by the offline reconciliation command after commit.
     return was_example
 
 
@@ -207,7 +226,9 @@ def _resolve_docx_path(db: Session, source: str, source_id: int) -> tuple[Path, 
         row = db.get(UploadedFile, source_id)
         if not row:
             raise HTTPException(404, "Upload not found")
-        path = Path(row.stored_path)
+        from app.services.ingestion import contained
+
+        path = contained(Path(row.stored_path), get_settings().uploads_dir)
         if path.suffix.lower() != ".docx":
             raise HTTPException(400, "Theme import needs a .docx upload")
         if not path.is_file():
@@ -221,27 +242,11 @@ def _resolve_docx_path(db: Session, source: str, source_id: int) -> tuple[Path, 
         label = doc.filename or doc.title
         stored = (getattr(doc, "stored_docx_path", None) or "").strip()
         if stored:
-            path = Path(stored)
+            from app.services.ingestion import contained
+
+            path = contained(Path(stored), get_settings().library_docx_dir)
             if path.is_file():
                 return path, label or doc.title
-        # Legacy fallback: matching upload by original name
-        if (doc.format or "").lower() == "docx" or (doc.filename or "").lower().endswith(
-            ".docx"
-        ):
-            match = (
-                db.query(UploadedFile)
-                .filter(UploadedFile.original_name == doc.filename)
-                .order_by(UploadedFile.id.desc())
-                .first()
-            )
-            if match and Path(match.stored_path).is_file():
-                # Heal: persist a durable copy so future imports survive upload delete
-                try:
-                    doc.stored_docx_path = _persist_library_docx(Path(match.stored_path))
-                    db.commit()
-                except OSError:
-                    pass
-                return Path(match.stored_path), label or match.original_name
         raise HTTPException(
             400,
             "No .docx file found for this library document — upload the original "
@@ -249,43 +254,6 @@ def _resolve_docx_path(db: Session, source: str, source_id: int) -> tuple[Path, 
         )
 
     raise HTTPException(400, "source must be file|document")
-
-
-def _archive_report_to_library(
-    db: Session, report: ReportProject, role: str = "example"
-) -> Document:
-    filename = f"{report.title.strip().replace(' ', '_') or 'report'}.md"
-    existing = (
-        db.query(Document)
-        .filter(Document.source_report_id == report.id)
-        .order_by(Document.id.desc())
-        .first()
-    )
-    if existing:
-        existing.title = report.title
-        existing.filename = filename
-        existing.format = "markdown"
-        existing.body_md = report.body_md or ""
-        existing.role = role
-        db.commit()
-        db.refresh(existing)
-        if _role_includes_examples(role):
-            _invalidate_style_after_examples_changed(db)
-        return existing
-    doc = Document(
-        title=report.title,
-        filename=filename,
-        format="markdown",
-        body_md=report.body_md or "",
-        source_report_id=report.id,
-        role=role,
-    )
-    db.add(doc)
-    db.commit()
-    db.refresh(doc)
-    if _role_includes_examples(role):
-        _invalidate_style_after_examples_changed(db)
-    return doc
 
 
 @router.get("/health", response_model=HealthOut)
@@ -315,6 +283,9 @@ def list_profiles(db: Session = Depends(get_db)):
 
 @router.post("/llm/profiles", response_model=LlmProfileOut)
 def create_profile(body: LlmProfileIn, db: Session = Depends(get_db)):
+    from app.services.destinations import validate_llm_url
+
+    validate_llm_url(body.base_url)
     if body.is_default:
         for p in db.query(LlmProfile).filter(LlmProfile.is_default.is_(True)):
             p.is_default = False
@@ -353,7 +324,7 @@ async def ping_profile(profile_id: int, db: Session = Depends(get_db)):
     try:
         return await client.ping()
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(502, f"LLM unreachable: {exc}") from exc
+        raise HTTPException(502, "Configured local model unavailable") from exc
 
 
 @router.post("/llm/ping-default")
@@ -362,7 +333,7 @@ async def ping_default():
     try:
         return await client.ping()
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(502, f"LLM unreachable: {exc}") from exc
+        raise HTTPException(502, "Configured local model unavailable") from exc
 
 
 # --- Files ---
@@ -383,51 +354,67 @@ async def upload_file(
         raise HTTPException(400, "role must be context|example|both")
     settings = get_settings()
     settings.ensure_dirs()
-    suffix = Path(file.filename or "upload").suffix
-    stored_name = f"{uuid.uuid4().hex}{suffix}"
-    dest = settings.uploads_dir / stored_name
-    size = 0
-    with dest.open("wb") as out:
-        while True:
-            chunk = await file.read(1024 * 1024)
-            if not chunk:
-                break
-            size += len(chunk)
-            out.write(chunk)
-    row = UploadedFile(
-        original_name=file.filename or stored_name,
-        stored_path=str(dest.resolve()),
-        mime_type=file.content_type,
-        size_bytes=size,
-        role=role,
-    )
-    db.add(row)
-    db.commit()
-    db.refresh(row)
+    from sqlalchemy import func
 
-    # Optionally also mirror extracted text into the document library for .docx/.md
-    if suffix.lower() in {".docx", ".md", ".markdown", ".txt"}:
-        body = read_upload_text(dest)
-        if not body.startswith("["):
-            stored_docx = ""
-            if suffix.lower() == ".docx":
-                try:
-                    stored_docx = _persist_library_docx(dest)
-                except OSError as exc:
-                    raise HTTPException(
-                        500, f"Failed to store library .docx copy: {exc}"
-                    ) from exc
+    from app.services.ingestion import ALLOWED, validate_upload
+
+    suffix = Path(file.filename or "upload").suffix.lower()
+    if suffix not in ALLOWED:
+        raise HTTPException(415, "Supported files: TXT, MD, CSV, TSV, JSON, DOCX")
+    # Serialize quota reservations with SQLite's writer lock across all API workers.
+    from sqlalchemy import text
+
+    db.execute(text("BEGIN IMMEDIATE"))
+    used = db.query(func.coalesce(func.sum(UploadedFile.size_bytes), 0)).scalar()
+    dest = settings.uploads_dir / f"{uuid.uuid4().hex}{suffix}"
+    stored_docx = ""
+    size = 0
+    try:
+        with dest.open("xb") as out:
+            while chunk := await file.read(64 * 1024):
+                size += len(chunk)
+                if (
+                    size > settings.ofc_max_upload_bytes
+                    or used + size > settings.ofc_project_quota_bytes
+                ):
+                    raise HTTPException(413, "Upload or project byte limit exceeded")
+                out.write(chunk)
+        from starlette.concurrency import run_in_threadpool
+
+        extracted = await run_in_threadpool(validate_upload, dest)
+        row = UploadedFile(
+            original_name=Path(file.filename or dest.name).name,
+            stored_path=str(dest.resolve()),
+            mime_type=file.content_type,
+            size_bytes=size,
+            role=role,
+        )
+        db.add(row)
+        if suffix in {".docx", ".md", ".markdown", ".txt"}:
+            if suffix == ".docx":
+                stored_docx = _persist_library_docx(dest)
             db.add(
                 Document(
                     title=Path(row.original_name).stem,
                     filename=row.original_name,
-                    format="docx" if suffix.lower() == ".docx" else "text",
-                    body_md=body,
+                    format="docx" if suffix == ".docx" else "text",
+                    body_md=extracted,
                     role=role,
                     stored_docx_path=stored_docx,
                 )
             )
-            db.commit()
+        db.commit()
+        db.refresh(row)
+    except BaseException as exc:
+        db.rollback()
+        dest.unlink(missing_ok=True)
+        if stored_docx:
+            Path(stored_docx).unlink(missing_ok=True)
+        if isinstance(exc, (ValueError, UnicodeError)):
+            raise HTTPException(400, "Invalid or over-budget file content") from None
+        raise
+    finally:
+        await file.close()
     if _role_includes_examples(role):
         _invalidate_style_after_examples_changed(db)
     return row
@@ -455,11 +442,12 @@ def delete_file(file_id: int, db: Session = Depends(get_db)):
     if not row:
         raise HTTPException(404, "File not found")
     was_example = _role_includes_examples(row.role)
-    path = Path(row.stored_path)
-    if path.exists():
-        path.unlink()
+    from app.services.ingestion import contained
+
+    path = contained(Path(row.stored_path), get_settings().uploads_dir)
     db.delete(row)
     db.commit()
+    path.unlink(missing_ok=True)
     if was_example:
         _invalidate_style_after_examples_changed(db)
     return {"ok": True}
@@ -518,6 +506,8 @@ def update_document_role(doc_id: int, role: str, db: Session = Depends(get_db)):
 
 @router.post("/documents/prune-stubs", response_model=PruneStubsOut)
 def prune_document_stubs(body: PruneStubsIn, db: Session = Depends(get_db)):
+    if body.ids is None:
+        raise HTTPException(400, "Select explicit document IDs to confirm pruning")
     """Delete selected stub docs, or all library stubs when ids is omitted/empty."""
     from app.services.context import is_stub_example
 
@@ -571,6 +561,9 @@ def list_connections(db: Session = Depends(get_db)):
 def create_connection(body: DbConnectionIn, db: Session = Depends(get_db)):
     if body.dialect not in ("sqlite", "postgresql", "mysql"):
         raise HTTPException(400, "dialect must be sqlite|postgresql|mysql")
+    from app.services.db_connector import validate_connection
+
+    validate_connection(body.dialect, body.dsn)
     row = DbConnection(
         name=body.name,
         dialect=body.dialect,
@@ -605,6 +598,9 @@ def create_query(body: SavedQueryIn, db: Session = Depends(get_db)):
         raise HTTPException(400, "purpose must be results|examples|both")
     if not db.get(DbConnection, body.connection_id):
         raise HTTPException(404, "Connection not found")
+    from app.services.db_connector import assert_readonly_sql
+
+    assert_readonly_sql(body.sql_text)
     row = SavedQuery(
         connection_id=body.connection_id,
         name=body.name,
@@ -671,6 +667,10 @@ def create_report(body: ReportProjectIn, db: Session = Depends(get_db)):
         status="draft",
     )
     db.add(row)
+    db.flush()
+    from app.services.revisions import record_revision
+
+    record_revision(db, row)
     db.commit()
     db.refresh(row)
     return _project_out(row)
@@ -679,16 +679,20 @@ def create_report(body: ReportProjectIn, db: Session = Depends(get_db)):
 @router.get("/reports/{report_id}", response_model=ReportProjectOut)
 def get_report(report_id: int, db: Session = Depends(get_db)):
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
     return _project_out(row)
 
 
 @router.patch("/reports/{report_id}", response_model=ReportProjectOut)
-def update_report(
-    report_id: int, body: ReportProjectUpdate, db: Session = Depends(get_db)
-):
-    row = db.get(ReportProject, report_id)
+def update_report(report_id: int, body: ReportProjectUpdate, db: Session = Depends(get_db)):
+    from app.services.revisions import lock_report, record_revision
+
+    row = lock_report(db, report_id, body.version)
     if not row:
         raise HTTPException(404, "Report not found")
     examples_touched = (
@@ -723,9 +727,7 @@ def update_report(
     if body.theme is not None:
         row.theme_json = theme_to_json(body.theme.model_dump())
 
-    if examples_touched or (
-        ranking_touched and bool(getattr(row, "use_all_examples", True))
-    ):
+    if examples_touched or (ranking_touched and bool(getattr(row, "use_all_examples", True))):
         old_key = getattr(row, "style_notes_key", None) or ""
         if (getattr(row, "style_notes_md", None) or "").strip() or old_key:
             from app.services.context import build_context_pack, has_real_examples
@@ -736,58 +738,61 @@ def update_report(
                 file_ids_json=row.file_ids_json,
                 query_ids_json=row.query_ids_json,
                 document_ids_json=getattr(row, "document_ids_json", None) or "[]",
-                example_file_ids_json=getattr(row, "example_file_ids_json", None)
-                or "[]",
+                example_file_ids_json=getattr(row, "example_file_ids_json", None) or "[]",
                 use_all_examples=bool(getattr(row, "use_all_examples", True)),
                 brief=row.brief,
                 title=row.title,
             )
             examples = pack["examples"]
-            new_key = (
-                fingerprint_examples(examples) if has_real_examples(examples) else ""
-            )
+            new_key = fingerprint_examples(examples) if has_real_examples(examples) else ""
             if new_key != old_key:
                 _clear_project_style_notes(row)
 
+    if examples_touched or ranking_touched or body.llm_profile_id is not None:
+        row.snapshot_json = "{}"
+    row.version += 1
+    record_revision(db, row)
     db.commit()
     db.refresh(row)
     return _project_out(row)
 
 
 @router.post("/reports/{report_id}/theme/import", response_model=ReportProjectOut)
-def import_report_theme(
-    report_id: int, body: ThemeImportIn, db: Session = Depends(get_db)
-):
+def import_report_theme(report_id: int, body: ThemeImportIn, db: Session = Depends(get_db)):
     """Extract fonts/header/footer/logos from a .docx example into this report."""
-    row = db.get(ReportProject, report_id)
+    from app.services.revisions import lock_report, record_revision
+
+    row = lock_report(db, report_id, body.version)
     if not row:
         raise HTTPException(404, "Report not found")
     docx_path, label = _resolve_docx_path(db, body.source, body.source_id)
     settings = get_settings()
     settings.ensure_dirs()
-    assets_dir = settings.theme_assets_dir(report_id)
+    assets_dir = settings.theme_assets_dir(report_id) / f"v{row.version + 1}"
     try:
-        theme = extract_theme_from_docx(
-            docx_path, assets_dir, source_label=label
-        )
+        theme = extract_theme_from_docx(docx_path, assets_dir, source_label=label)
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(400, f"Could not read theme from .docx: {exc}") from exc
+        raise HTTPException(400, "Invalid or over-budget Word theme") from exc
+    theme["asset_version"] = row.version + 1
     row.theme_json = theme_to_json(theme)
+    row.version += 1
+    record_revision(db, row)
     db.commit()
     db.refresh(row)
     return _project_out(row)
 
 
 @router.delete("/reports/{report_id}/theme", response_model=ReportProjectOut)
-def clear_report_theme(report_id: int, db: Session = Depends(get_db)):
-    row = db.get(ReportProject, report_id)
+def clear_report_theme(report_id: int, version: int, db: Session = Depends(get_db)):
+    from app.services.revisions import lock_report, record_revision
+
+    row = lock_report(db, report_id, version)
     if not row:
         raise HTTPException(404, "Report not found")
     row.theme_json = theme_to_json(empty_theme())
-    settings = get_settings()
-    assets_dir = settings.theme_assets_dir(report_id)
-    if assets_dir.exists():
-        shutil.rmtree(assets_dir, ignore_errors=True)
+    # Prior revision assets remain available for review and recovery.
+    row.version += 1
+    record_revision(db, row)
     db.commit()
     db.refresh(row)
     return _project_out(row)
@@ -796,13 +801,21 @@ def clear_report_theme(report_id: int, db: Session = Depends(get_db)):
 @router.get("/reports/{report_id}/theme/assets/{filename}")
 def get_theme_asset(report_id: int, filename: str, db: Session = Depends(get_db)):
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
     # Prevent path traversal
     safe = Path(filename).name
     if safe != filename or not safe:
         raise HTTPException(400, "Invalid asset name")
-    path = get_settings().theme_assets_dir(report_id) / safe
+    from app.services.ingestion import contained
+
+    theme = parse_theme_json(row.theme_json)
+    assets = get_settings().theme_assets_dir(report_id) / f"v{theme.get('asset_version')}"
+    path = contained(assets / safe, assets)
     if not path.is_file():
         raise HTTPException(404, "Asset not found")
     media = "application/octet-stream"
@@ -821,12 +834,15 @@ def get_theme_asset(report_id: int, filename: str, db: Session = Depends(get_db)
 @router.delete("/reports/{report_id}")
 def delete_report(report_id: int, db: Session = Depends(get_db)):
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
-    db.query(PipelineRun).filter(PipelineRun.project_id == report_id).delete()
-    db.delete(row)
-    db.commit()
-    return {"ok": True}
+    raise HTTPException(
+        409, "Report history is retained; request administrator retention processing"
+    )
 
 
 @router.get("/reports/{report_id}/runs", response_model=list[PipelineRunOut])
@@ -838,6 +854,10 @@ def list_report_runs(
 ):
     """Recent pipeline runs for a report (newest first), including error log_text."""
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
     limit = max(1, min(limit, 100))
@@ -849,11 +869,13 @@ def list_report_runs(
 
 
 @router.post("/reports/{report_id}/generate", response_model=ReportProjectOut)
-async def generate_report(
-    report_id: int, body: GenerateIn, db: Session = Depends(get_db)
-):
+async def generate_report(report_id: int, body: GenerateIn, db: Session = Depends(get_db)):
     """Start a background generate; poll GET report / generate-status for progress."""
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
     stage = body.stage
@@ -868,15 +890,10 @@ async def generate_report(
         raise HTTPException(400, "Unknown stage")
     if is_job_active(report_id):
         raise HTTPException(409, "Generation already in progress for this report")
-    # Clear any ghost in-progress status left by a prior crash/restart.
-    reconcile_report_job(db, report_id)
-    db.refresh(row)
-    prior_status = row.status or "draft"
-    row.status = "queued"
-    db.commit()
-    if not start_generate(report_id, stage, with_critique=body.with_critique):
-        row.status = prior_status if prior_status not in ACTIVE_STATUSES else "draft"
-        db.commit()
+    db.rollback()
+    if not start_generate(
+        report_id, stage, with_critique=body.with_critique, principal=db.info["principal"]
+    ):
         raise HTTPException(409, "Generation already in progress for this report")
     db.refresh(row)
     return _project_out(row)
@@ -886,6 +903,10 @@ async def generate_report(
 def generate_status(report_id: int, db: Session = Depends(get_db)):
     """Whether a background generate is still running for this report."""
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
     snap = job_snapshot(report_id, db=db)
@@ -902,6 +923,10 @@ def generate_status(report_id: int, db: Session = Depends(get_db)):
 def cancel_generate(report_id: int, db: Session = Depends(get_db)):
     """Request cancel; aborts in-flight LLM HTTP and stops between stages."""
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
     if request_cancel(report_id):
@@ -926,9 +951,11 @@ def cancel_generate(report_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/reports/{report_id}/scrub-bleed", response_model=ReportProjectOut)
-def scrub_report_bleed(report_id: int, db: Session = Depends(get_db)):
+def scrub_report_bleed(report_id: int, version: int, db: Session = Depends(get_db)):
     """Strip example-only phrasing from the current draft without regenerating."""
-    row = db.get(ReportProject, report_id)
+    from app.services.revisions import lock_report, record_revision
+
+    row = lock_report(db, report_id, version)
     if not row:
         raise HTTPException(404, "Report not found")
     if not (row.body_md or "").strip():
@@ -938,7 +965,10 @@ def scrub_report_bleed(report_id: int, db: Session = Depends(get_db)):
     from app.services.pipeline import ReportPipeline
 
     pipeline = ReportPipeline(db, row)
-    pipeline.scrub_current_draft()
+    row.body_md = pipeline._scrub_body(row.body_md)
+    row.version += 1
+    record_revision(db, row)
+    db.commit()
     db.refresh(row)
     return _project_out(row)
 
@@ -947,12 +977,14 @@ def scrub_report_bleed(report_id: int, db: Session = Depends(get_db)):
 async def check_report(report_id: int, db: Session = Depends(get_db)):
     """Validate the current draft (deterministic always; LLM when available)."""
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
     if is_job_active(report_id):
-        raise HTTPException(
-            409, "Generation in progress — cancel or wait before checking"
-        )
+        raise HTTPException(409, "Generation in progress — cancel or wait before checking")
     from app.services.pipeline import ReportPipeline
 
     pipeline = ReportPipeline(db, row)
@@ -964,6 +996,10 @@ async def check_report(report_id: int, db: Session = Depends(get_db)):
 def preview_report_context(report_id: int, db: Session = Depends(get_db)):
     """Dry-run the context pack (no LLM): lengths, fingerprint, cache hit."""
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
     from app.services.context import build_context_pack, has_real_examples
@@ -981,15 +1017,13 @@ def preview_report_context(report_id: int, db: Session = Depends(get_db)):
     )
     examples = pack["examples"]
     key = fingerprint_examples(examples) if has_real_examples(examples) else ""
-    settings = get_settings()
-    cached = load_style_notes(settings.style_cache_dir, key) if key else None
+    get_settings()
+    cached = load_style_notes(cache_dir(db), key) if key else None
     project_key = getattr(row, "style_notes_key", None) or ""
     on_project = bool((getattr(row, "style_notes_md", None) or "").strip())
     example_block_count = 0
     if has_real_examples(examples):
-        example_block_count = sum(
-            1 for line in examples.splitlines() if line.startswith("### ")
-        )
+        example_block_count = sum(1 for line in examples.splitlines() if line.startswith("### "))
     return {
         "title": pack["title"],
         "brief_chars": len(pack["brief"] or ""),
@@ -1013,30 +1047,25 @@ def mark_report_done(
     body: MarkDoneIn | None = None,
     db: Session = Depends(get_db),
 ):
-    """Mark finished and copy into the document library for reuse as an example."""
-    row = db.get(ReportProject, report_id)
-    if not row:
-        raise HTTPException(404, "Report not found")
-    if not (row.body_md or "").strip():
-        raise HTTPException(400, "Report body is empty — generate or write content first")
-    role = (body.role if body else "example") or "example"
-    if role not in ("context", "example", "both"):
-        raise HTTPException(400, "role must be context|example|both")
-    row.status = "done"
-    db.commit()
-    doc = _archive_report_to_library(db, row, role=role)
-    db.refresh(row)
+    from app.editorial import publish_report
+
+    row, doc = publish_report(db, report_id, role=(body.role if body else "example"))
     return {"report": _project_out(row), "document": _document_out(doc)}
 
 
 @router.get("/reports/{report_id}/export.md")
 def export_md(report_id: int, db: Session = Depends(get_db)):
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
-    settings = get_settings()
-    out = settings.reports_dir / f"report_{report_id}.md"
-    out.write_text(row.body_md or "", encoding="utf-8")
+    from app.services.revisions import publication_revision
+
+    row = publication_revision(db, row)
+    get_settings()
     return PlainTextResponse(
         row.body_md or "",
         media_type="text/markdown",
@@ -1047,19 +1076,24 @@ def export_md(report_id: int, db: Session = Depends(get_db)):
 @router.get("/reports/{report_id}/export.html")
 def export_html(report_id: int, db: Session = Depends(get_db)):
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
+    from app.services.revisions import publication_revision
+
+    row = publication_revision(db, row)
     settings = get_settings()
     theme = parse_theme_json(getattr(row, "theme_json", None) or "{}")
-    assets_dir = settings.theme_assets_dir(report_id)
+    assets_dir = settings.theme_assets_dir(report_id) / f"v{theme.get('asset_version')}"
     html_doc = render_html_export(
         row.title or "Report",
         row.body_md or "",
         theme=theme,
         theme_assets_dir=assets_dir,
     )
-    out = settings.reports_dir / f"report_{report_id}.html"
-    out.write_text(html_doc, encoding="utf-8")
     return HTMLResponse(
         html_doc,
         headers={"Content-Disposition": f'attachment; filename="report_{report_id}.html"'},
@@ -1070,25 +1104,28 @@ def export_html(report_id: int, db: Session = Depends(get_db)):
 def export_docx(report_id: int, db: Session = Depends(get_db)):
     """Export report body as Word .docx (legacy .doc is not supported)."""
     row = db.get(ReportProject, report_id)
+    if row:
+        from app.services.evidence import check_snapshot_access
+
+        check_snapshot_access(db, json.loads(row.snapshot_json or "{}"))
     if not row:
         raise HTTPException(404, "Report not found")
+    from app.services.revisions import publication_revision
+
+    row = publication_revision(db, row)
     settings = get_settings()
     settings.ensure_dirs()
     theme = parse_theme_json(getattr(row, "theme_json", None) or "{}")
-    assets_dir = settings.theme_assets_dir(report_id)
+    assets_dir = settings.theme_assets_dir(report_id) / f"v{theme.get('asset_version')}"
     data = markdown_to_docx_bytes(
         row.title,
         row.body_md or "",
         theme=theme,
         theme_assets_dir=assets_dir,
     )
-    out = settings.reports_dir / f"report_{report_id}.docx"
-    out.write_bytes(data)
     filename = f"report_{report_id}.docx"
     return Response(
         content=data,
-        media_type=(
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        ),
+        media_type=("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

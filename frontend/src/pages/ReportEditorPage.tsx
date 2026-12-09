@@ -1,3 +1,4 @@
+import EditorialPanel from "../EditorialPanel";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -329,7 +330,8 @@ export default function ReportEditorPage() {
 
   async function save(patch: Record<string, unknown>) {
     if (!report) return;
-    const updated = await api.updateReport(report.id, patch);
+    try {
+    const updated = await api.updateReport(report.id, { ...patch, version: report.version });
     setReport(normalizeReport(updated));
     const touchesExamples =
       "brief" in patch ||
@@ -342,6 +344,7 @@ export default function ReportEditorPage() {
     if (touchesExamples) {
       await refreshStyleStale(updated.id);
     }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   }
 
   function toggleId(list: number[], value: number): number[] {
@@ -534,7 +537,7 @@ export default function ReportEditorPage() {
     setError(null);
     try {
       await save({ body_md: report.body_md, outline_md: report.outline_md });
-      const updated = await api.scrubBleed(report.id);
+      const updated = await api.scrubBleed(report.id, report.version);
       setReport(normalizeReport(updated));
       setTab("body");
     } catch (e) {
@@ -594,7 +597,7 @@ export default function ReportEditorPage() {
     setBusy(true);
     setError(null);
     try {
-      const updated = await api.importTheme(report.id, opt.kind, opt.id);
+      const updated = await api.importTheme(report.id, opt.kind, opt.id, report.version);
       setReport(normalizeReport(updated));
       setThemeSearch("");
       setThemePickerOpen(false);
@@ -610,7 +613,7 @@ export default function ReportEditorPage() {
     setBusy(true);
     setError(null);
     try {
-      const updated = await api.clearTheme(report.id);
+      const updated = await api.clearTheme(report.id, report.version);
       setReport(normalizeReport(updated));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -742,23 +745,25 @@ export default function ReportEditorPage() {
         <div className="row export-row">
           <button
             type="button"
-            disabled={busy || report.status === "done"}
+            disabled={busy || report.editorial_status !== "approved"}
             onClick={() => void markDone()}
-            title="Archives this draft into the document library as an example"
+            title="Archives the approved revision into the document library"
           >
-            Mark done
+            Publish approved revision
           </button>
-          <a className="btn secondary" href={`/api/reports/${report.id}/export.md`}>
+          <a aria-disabled={! ["approved", "published"].includes(report.editorial_status)} onClick={e => { if (!["approved", "published"].includes(report.editorial_status)) { e.preventDefault(); setError("Approve this revision before exporting."); } }} className="btn secondary" href={`/api/reports/${report.id}/export.md`}>
             Export Markdown
           </a>
-          <a className="btn secondary" href={`/api/reports/${report.id}/export.html`}>
+          <a aria-disabled={! ["approved", "published"].includes(report.editorial_status)} onClick={e => { if (!["approved", "published"].includes(report.editorial_status)) { e.preventDefault(); setError("Approve this revision before exporting."); } }} className="btn secondary" href={`/api/reports/${report.id}/export.html`}>
             Export HTML
           </a>
-          <a className="btn secondary" href={`/api/reports/${report.id}/export.docx`}>
+          <a aria-disabled={! ["approved", "published"].includes(report.editorial_status)} onClick={e => { if (!["approved", "published"].includes(report.editorial_status)) { e.preventDefault(); setError("Approve this revision before exporting."); } }} className="btn secondary" href={`/api/reports/${report.id}/export.docx`}>
             Export Word (.docx)
           </a>
         </div>
       </div>
+
+      <EditorialPanel report={report} onChange={r => setReport(normalizeReport(r))} />
 
       {(error || lastErrorRun || report.status === "error") && (
         <div className="error-banner" role="alert">
