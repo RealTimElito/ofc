@@ -34,6 +34,10 @@ For a 100 GiB fixture with a database up to 15 GiB, budget 155 GiB on live stora
 
 The full-size timer begins before restoring from the independent backup disk and ends only after authentication, integrity checks, API startup, author login and report-content verification. Record newest recovered marker, measured RPO, RTO and peak disk use. Do not equate a same-host disk rehearsal with the prepared-replacement-host acceptance gate. Docker repair, firewall changes, retention implementation, independent review, UAT and verified real-Qwen performance remain separate gates.
 
+## Preserved UI artifact
+
+The fresh UI build could not resolve the existing `nginx=1.30.8-r2` pin: the configured package repository offered `1.30.6-r1`. Do not downgrade it to make the build pass. This follow-up changes no UI sources or nginx configuration. The release tooling can explicitly reuse the preserved UI image by its exact `sha256` image ID and source commit, refusing reuse if any UI build input differs. The bundle records that provenance; the image must be rescanned and exercised with the new API. This is an offline artifact reuse path, not a claim that the old Dockerfile can currently rebuild from the mutable package repository. Clean UI rebuild availability remains a release-engineering item. The original failed build evidence is retained.
+
 ## Reruns after a change
 
 Backup/snapshot/restore changes require the operations tests, unchanged-image comparison, five-editor backup workload, acknowledged audit/crash check, consecutive-cycle RPO and full restore consistency checks. The final candidate requires the 100 GiB same-host rehearsal and a rebuilt/sealed bundle with refreshed scans. A change to runtime dependencies, SQLite, image configuration or application code invalidates those candidate results. Pure evidence-document updates do not alter measured code, but the handoff must identify both tested and final commits. Real-model load and replacement-host recovery must still run once their external prerequisites are available.

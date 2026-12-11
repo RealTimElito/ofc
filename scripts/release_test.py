@@ -34,12 +34,41 @@ def main():
         help="Test the Spock per-process NNP workaround",
     )
     p.add_argument("--output-dir", type=Path, default=ROOT / "evidence")
+    p.add_argument(
+        "--reuse-ui-image", help="Exact preserved UI sha256 image ID; no UI source changes allowed"
+    )
+    p.add_argument("--ui-source-commit")
     args = p.parse_args()
     if args.snap_entrypoint_nnp and args.diagnostic_without_nnp:
         p.error("Cannot combine effective NNP with the diagnostic override")
     out = args.output_dir.resolve()
     out.mkdir(exist_ok=True, parents=True)
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
+    if args.reuse_ui_image:
+        if not args.ui_source_commit or not args.reuse_ui_image.startswith("sha256:"):
+            p.error("Preserved UI requires an exact image ID and --ui-source-commit")
+        actual = subprocess.check_output(
+            ["docker", "image", "inspect", "--format", "{{.Id}}", args.reuse_ui_image], text=True
+        ).strip()
+        if actual != args.reuse_ui_image:
+            p.error("UI image identity mismatch")
+        subprocess.run(
+            [
+                "git",
+                "diff",
+                "--exit-code",
+                args.ui_source_commit,
+                sha,
+                "--",
+                "frontend",
+                "docker/Dockerfile.ui",
+                "docker/nginx-main.conf",
+                "docker/nginx.conf",
+                "docker/nginx.production.conf",
+            ],
+            cwd=ROOT,
+            check=True,
+        )
     env = {
         **os.environ,
         "PYTHONPATH": str(ROOT / "backend"),
@@ -89,7 +118,22 @@ def main():
                 ],
                 ROOT,
             ),
-            (["docker", "build", "-f", "docker/Dockerfile.ui", "-t", f"ofc-ui:{sha}", "."], ROOT),
+            (
+                (
+                    ["docker", "tag", args.reuse_ui_image, f"ofc-ui:{sha}"]
+                    if args.reuse_ui_image
+                    else [
+                        "docker",
+                        "build",
+                        "-f",
+                        "docker/Dockerfile.ui",
+                        "-t",
+                        f"ofc-ui:{sha}",
+                        ".",
+                    ]
+                ),
+                ROOT,
+            ),
             (
                 [
                     sys.executable,
@@ -134,6 +178,8 @@ def main():
                         args.diagnostic_without_nnp or args.snap_entrypoint_nnp
                     ),
                     "snap_entrypoint_nnp": args.snap_entrypoint_nnp,
+                    "preserved_ui_image": args.reuse_ui_image,
+                    "ui_source_commit": args.ui_source_commit,
                     "results": results,
                 },
                 indent=2,

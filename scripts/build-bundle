@@ -7,7 +7,15 @@ revision=$(git rev-parse HEAD)
 bundle="$(pwd)/release/ofc-${revision}"
 mkdir -p "$bundle/wheels"
 docker build --build-arg "OFC_COMMIT=$revision" -f docker/Dockerfile.api -t "ofc-api:$revision" .
-docker build -f docker/Dockerfile.ui -t "ofc-ui:$revision" .
+if [[ -n ${OFC_UI_IMAGE_SOURCE:-} ]]; then
+  : "${OFC_UI_SOURCE_COMMIT:?Identify the source commit of the preserved UI image}"
+  [[ $OFC_UI_IMAGE_SOURCE == sha256:* ]]
+  [[ $(docker image inspect --format '{{.Id}}' "$OFC_UI_IMAGE_SOURCE") == "$OFC_UI_IMAGE_SOURCE" ]]
+  git diff --exit-code "$OFC_UI_SOURCE_COMMIT" HEAD -- frontend docker/Dockerfile.ui docker/nginx-main.conf docker/nginx.conf docker/nginx.production.conf
+  docker tag "$OFC_UI_IMAGE_SOURCE" "ofc-ui:$revision"
+else
+  docker build -f docker/Dockerfile.ui -t "ofc-ui:$revision" .
+fi
 docker save "ofc-api:$revision" "ofc-ui:$revision" | gzip > "$bundle/images.tar.gz"
 git archive --format=tar.gz HEAD > "$bundle/source.tar.gz"
 "${OFC_PYTHON:-python3}" -m pip download --only-binary=:all: --require-hashes -r backend/requirements.txt -d "$bundle/wheels"
@@ -21,6 +29,7 @@ from pathlib import Path
 root=Path(os.environ['BUNDLE_DIR']);sha=os.environ['OFC_REVISION']
 images=json.loads(subprocess.check_output(['docker','image','inspect',f'ofc-api:{sha}',f'ofc-ui:{sha}']))
 manifest={'ofc_commit':sha,'platform':'linux/amd64','python':'3.12','images':[{'tags':i['RepoTags'],'id':i['Id']} for i in images],'model_artifacts':'Separately supplied; Qwen qualification is not included','files':{}}
+manifest['ui_build']={'method':'preserved_image' if os.environ.get('OFC_UI_IMAGE_SOURCE') else 'build','source_image':os.environ.get('OFC_UI_IMAGE_SOURCE'),'source_commit':os.environ.get('OFC_UI_SOURCE_COMMIT')}
 for p in sorted(root.rglob('*')):
  if p.is_file() and p.name not in ('manifest.json','SHA256SUMS'):
   digest=hashlib.file_digest(p.open('rb'),'sha256').hexdigest();manifest['files'][str(p.relative_to(root))]=digest

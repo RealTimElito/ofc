@@ -1,6 +1,6 @@
 # Follow-up release scorecard
 
-The active follow-up is now from preserved `7ec1b887352680d432fee336939bdc2c38fc122b`, on `codex/latency-recovery`. See `LATENCY_RECOVERY_FOLLOWUP.md` for the latency diagnosis, streaming recovery correction, one storage request and required workload. The exact final scorecard is emitted outside the sealed bundle and supersedes the earlier candidate measurements below.
+The active follow-up is from preserved `10b0b83d6020488337407e0f56c48954f338bc65`, on `codex/backup-concurrency`. See `BACKUP_CONCURRENCY.md` for save blocking, recovery-point consistency, consecutive backup cycles and the same-host 100 GiB rehearsal. Replacement-host recovery awaits the operator's target/access. The exact final scorecard is emitted outside the sealed bundle and supersedes the earlier candidate measurements below.
 
 **Recommendation: do not deploy.** This branch continues qualification from preserved reference `e99ef658b89ec75b5f21875a87385216251925f5`; its original tar SHA256 is `7a1a9b6546587eb2728b790fd5eaeb15eb2c46b4ef5f4d8b0156f061b664e9e0`. The reference checkout, scorecard, bundle and checksum are unchanged. `evidence/followup/reference.json` records that inventory.
 
