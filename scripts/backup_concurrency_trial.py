@@ -34,6 +34,9 @@ def stats(rows):
         "p95_ms": values[math.ceil(len(values) * 0.95) - 1],
         "max_ms": values[-1],
         "errors": sum(r["status"] != 200 for r in rows),
+        "statuses": {
+            str(s): sum(r["status"] == s for r in rows) for s in sorted({r["status"] for r in rows})
+        },
     }
 
 
@@ -339,6 +342,15 @@ def main():
             execute("python", "/worker.py", "verify", "/data", "/trial/ledger.json")
         )
         result["saves"] = stats([r for r in rows if r["kind"] == "save"])
+        gaps = []
+        for editor in range(5):
+            ends = sorted(
+                r["end_epoch"]
+                for r in rows
+                if r["kind"] == "save" and r["editor"] == editor and r["status"] == 200
+            )
+            gaps.extend(b - a for a, b in zip(ends, ends[1:]))
+        result["longest_gap_between_editor_acknowledgements_seconds"] = max(gaps, default=0)
         for cycle in result["cycles"]:
             samples = [
                 r
@@ -373,6 +385,7 @@ def main():
             parent = "/restore" if args.restore_root else "/backup"
             destination = f"{parent}/{args.label}-restored-{index}"
             began = time.time()
+            cycle["restore_started_epoch"] = began
             cycle["restore"] = json.loads(
                 execute(
                     "python",
@@ -412,7 +425,11 @@ def main():
                     destination,
                     cycle["restored_user_open"]["body_sha256"],
                 )
-            cycle["restore_through_user_open_seconds"] = time.time() - began
+            verified = cycle.get("restored_https_service", cycle["restored_user_open"])[
+                "verified_epoch"
+            ]
+            cycle["restore_through_user_open_seconds"] = verified - began
+            cycle["restore_verified_epoch"] = verified
             newest = cycle["recovery_verification"]["newest_recovered_ack"]
             cycle["rpo_at_completion_upper_bound_seconds"] = (
                 cycle["completed_epoch"] - newest["start_epoch"]
@@ -420,10 +437,21 @@ def main():
             cycle["rpo_at_completion_lower_bound_seconds"] = (
                 cycle["completed_epoch"] - newest["end_epoch"]
             )
+            latest = cycle["recovery_verification"]["newest_recoverable_commit"]
+            cycle["newest_recovered_commit_age_at_user_open_seconds"] = (
+                verified - latest["request"]["start_epoch"]
+            )
+            cycle["committed_data_loss_upper_bound_seconds"] = (
+                max(r["end_epoch"] for r in rows if r["kind"] == "save" and r["status"] == 200)
+                - latest["request"]["start_epoch"]
+            )
             if index:
                 prior = result["cycles"][index - 1]["recovery_verification"]["newest_recovered_ack"]
                 cycle["worst_cycle_rpo_upper_bound_seconds"] = (
                     cycle["completed_epoch"] - prior["start_epoch"]
+                )
+                cycle["worst_cycle_rpo_within_15_minutes"] = (
+                    cycle["worst_cycle_rpo_upper_bound_seconds"] <= 900
                 )
             args.output.write_text(json.dumps(result, indent=2))
             print(
