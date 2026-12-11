@@ -15,6 +15,94 @@ def backup_key(tmp_path):
     return key
 
 
+def test_backup_releases_writer_before_database_copy_and_pins_deleted_assets(
+    app_env, tmp_path, monkeypatch
+):
+    from app import operations
+    from app.config import get_settings
+
+    client, _ = app_env
+    login(client, "author")
+    uploaded = client.post(
+        "/api/files", files={"file": ("evidence.txt", b"SYNTHETIC original evidence")}
+    ).json()
+    report = client.post("/api/reports", json={"title": "Before backup"}).json()
+    root = get_settings().ofc_data_dir
+    theme = root / "themes" / "immutable.bin"
+    theme.write_bytes(b"original theme")
+    original_connect = sqlite3.connect
+    copied = []
+
+    class Connection(sqlite3.Connection):
+        def backup(self, target, **kwargs):
+            # Runs after the guard is released, BEFORE the SQLite snapshot is
+            # copied. These commits must succeed yet remain outside the backup.
+            response = client.patch(
+                f"/api/reports/{report['id']}",
+                json={"version": report["version"], "body_md": "Later edit"},
+            )
+            assert response.status_code == 200, response.text
+            assert client.delete(f"/api/files/{uploaded['id']}").status_code == 200
+            theme.unlink()
+            theme.write_bytes(b"replacement theme")
+            copied.append(True)
+            return super().backup(target, **kwargs)
+
+    monkeypatch.setattr(
+        operations.sqlite3,
+        "connect",
+        lambda *args, **kwargs: original_connect(*args, **(kwargs | {"factory": Connection})),
+    )
+    target = tmp_path / "online.ofcb"
+    key = backup_key(tmp_path)
+    backup(target, key)
+    assert copied == [True]
+    restored = tmp_path / "restored-online"
+    restore(target, restored, key)
+    with original_connect(restored / "db/ofc.sqlite3") as db:
+        assert db.execute("SELECT version,body_md FROM report_projects").fetchone() == (1, "")
+        stored = db.execute("SELECT stored_path FROM uploaded_files").fetchone()[0]
+        assert Path(stored).read_bytes() == b"SYNTHETIC original evidence"
+        assert db.execute("SELECT count(*) FROM report_revisions").fetchone()[0] == 1
+    assert (restored / "themes/immutable.bin").read_bytes() == b"original theme"
+    assert not list(root.glob(".ofc-snapshot-*"))
+
+
+def test_backup_pin_failure_is_closed_and_cleans_both_stages(app_env, tmp_path, monkeypatch):
+    import errno
+
+    from app import operations
+    from app.config import get_settings
+
+    root = get_settings().ofc_data_dir
+    (root / "themes/cross-device.bin").write_bytes(b"synthetic")
+
+    def unsupported(*args, **kwargs):
+        raise OSError(errno.EXDEV, "Cross-device link")
+
+    monkeypatch.setattr(operations.os, "link", unsupported)
+    with pytest.raises(ValueError, match="Cannot pin referenced asset"):
+        backup(tmp_path / "failed.ofcb", backup_key(tmp_path))
+    assert not (tmp_path / "failed.ofcb").exists()
+    assert not list(root.glob(".ofc-snapshot-*"))
+    assert not list(tmp_path.glob(".ofc-backup-*"))
+    with sqlite3.connect(get_settings().db_path, timeout=0) as db:
+        db.execute("BEGIN IMMEDIATE")  # The failed backup did not leave its guard.
+
+
+def test_backup_shared_inodes_restore_as_regular_files(app_env, tmp_path):
+    from app.config import get_settings
+
+    root = get_settings().ofc_data_dir
+    first = root / "themes/first.bin"
+    first.write_bytes(b"synthetic shared inode")
+    os.link(first, root / "themes/second.bin")
+    key = backup_key(tmp_path)
+    backup(tmp_path / "linked.ofcb", key)
+    restore(tmp_path / "linked.ofcb", tmp_path / "linked-restored", key)
+    assert (tmp_path / "linked-restored/themes/second.bin").read_bytes() == first.read_bytes()
+
+
 def test_streaming_qualification_inventory_keeps_reference_hashes(app_env, capsys):
     import hashlib
     import json

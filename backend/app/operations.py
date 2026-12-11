@@ -170,45 +170,71 @@ def backup(destination, key_file):
     if destination.exists():
         raise ValueError("Backup destination exists")
     key = read_key(key_file)
-    # The only plaintext staging is the SQLite snapshot, on the backup filesystem.
-    # Keep the writer guard until all referenced immutable assets are copied.
-    with tempfile.TemporaryDirectory(prefix=".ofc-backup-", dir=destination.parent) as scratch:
-        snapshot = Path(scratch) / "db.sqlite3"
+    # Pin immutable asset inodes on their own filesystem, and establish a SQLite
+    # read snapshot, under a short writer guard. Unlink/replacement after that
+    # boundary cannot remove the pinned bytes. No writer lock during bulk I/O.
+    # Both staging directories are private; only ciphertext reaches the vault.
+    with (
+        tempfile.TemporaryDirectory(prefix=".ofc-snapshot-", dir=root) as local,
+        tempfile.TemporaryDirectory(prefix=".ofc-backup-", dir=destination.parent) as scratch,
+    ):
+        local = Path(local)
+        snapshot = local / "db.sqlite3"
         staging = Path(scratch) / "snapshot.ofcb.partial"
-        with closing(sqlite3.connect(settings.db_path, timeout=30)) as guard:
+        with (
+            closing(sqlite3.connect(settings.db_path, timeout=30)) as guard,
+            closing(sqlite3.connect(settings.db_path)) as source,
+        ):
             guard.execute("BEGIN IMMEDIATE")
+            locked_at = time.monotonic()
             captured_at = time.time()
-            with (
-                closing(sqlite3.connect(settings.db_path)) as source,
-                closing(sqlite3.connect(snapshot)) as target,
-            ):
-                source.backup(target)
-            snapshot.chmod(0o600)
-            assets = referenced_assets(guard, root)
-            manifest = {
-                "format": 1,
-                "original_root": str(root),
-                "created_at": captured_at,
-                "files": {},
-            }
-            with staging.open("xb") as output:
-                staging.chmod(0o600)
-                writer = EncryptedWriter(output, key)
-                with tarfile.open(fileobj=writer, mode="w|") as tar:
-                    tar.add(snapshot, arcname="db/ofc.sqlite3")
-                    manifest["files"]["db/ofc.sqlite3"] = file_sha256(snapshot)
-                    for path in sorted(assets):
-                        if not path.is_file():
-                            raise ValueError("Referenced asset missing; backup aborted")
-                        rel = str(path.relative_to(root))
-                        manifest["files"][rel] = file_sha256(path)
-                        tar.add(path, arcname=rel, recursive=False)
-                    data = json.dumps(manifest, sort_keys=True).encode()
-                    info = tarfile.TarInfo("manifest.json")
-                    info.size = len(data)
-                    tar.addfile(info, io.BytesIO(data))
-                writer.finish()
+            # BEGIN alone is deferred: read before releasing the guard so the
+            # backup API cannot advance/restart onto later committed revisions.
+            source.execute("BEGIN")
+            source.execute("SELECT count(*) FROM sqlite_schema").fetchone()
+            assets = referenced_assets(source, root)
+            pinned = {}
+            for path in sorted(assets):
+                if not path.is_file():
+                    raise ValueError("Referenced asset missing or nonregular; backup aborted")
+                rel = str(path.relative_to(root))
+                pin = local / "assets" / rel
+                pin.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.link(path, pin)
+                except OSError as exc:
+                    raise ValueError(
+                        "Cannot pin referenced asset; backup requires immutable regular files "
+                        "on the application filesystem"
+                    ) from exc
+                pinned[rel] = pin
             guard.rollback()
+            writer_lock_seconds = time.monotonic() - locked_at
+            with closing(sqlite3.connect(snapshot)) as target:
+                source.backup(target)
+            source.rollback()
+        snapshot.chmod(0o600)
+        manifest = {
+            "format": 1,
+            "original_root": str(root),
+            "created_at": captured_at,
+            "files": {},
+        }
+        with staging.open("xb") as output:
+            staging.chmod(0o600)
+            writer = EncryptedWriter(output, key)
+            # Always regular members, including source files sharing an inode.
+            with tarfile.open(fileobj=writer, mode="w|", dereference=True) as tar:
+                tar.add(snapshot, arcname="db/ofc.sqlite3")
+                manifest["files"]["db/ofc.sqlite3"] = file_sha256(snapshot)
+                for rel, path in pinned.items():
+                    manifest["files"][rel] = file_sha256(path)
+                    tar.add(path, arcname=rel, recursive=False)
+                data = json.dumps(manifest, sort_keys=True).encode()
+                info = tarfile.TarInfo("manifest.json")
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+            writer.finish()
         # Atomic no-clobber publication; concurrent backups cannot replace each other.
         os.link(staging, destination)
         sync_directory(destination.parent)
@@ -220,6 +246,7 @@ def backup(destination, key_file):
         "sha256": archive_digest,
         "asset_count": len(assets),
         "rpo_snapshot_epoch": manifest["created_at"],
+        "writer_lock_seconds": round(writer_lock_seconds, 6),
     }
 
 
