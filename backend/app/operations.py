@@ -307,28 +307,7 @@ def restore(
         for rel, expected in manifest["files"].items():
             if file_sha256(contained(stage / rel, stage)) != expected:
                 raise ValueError("Backup integrity mismatch")
-        with closing(sqlite3.connect(stage / "db/ofc.sqlite3")) as db, db:
-            if (
-                db.execute("PRAGMA integrity_check").fetchone()[0] != "ok"
-                or db.execute("PRAGMA foreign_key_check").fetchall()
-            ):
-                raise ValueError("Restored database integrity failed")
-            for table, column in [
-                ("uploaded_files", "stored_path"),
-                ("documents", "stored_docx_path"),
-            ]:
-                for ident, value in db.execute(f"SELECT id,{column} FROM {table}").fetchall():
-                    if value:
-                        relative = Path(value).relative_to(manifest["original_root"])
-                        db.execute(
-                            f"UPDATE {table} SET {column}=? WHERE id=?",
-                            (str(runtime_root / relative), ident),
-                        )
-            # Restored sessions are revoked; identities and memberships remain intact.
-            db.execute("DELETE FROM browser_sessions")
-            db.execute(
-                "UPDATE generation_jobs SET status='failed',outcome='restored_backup' WHERE status='running'"
-            )
+        finalize_database(stage, runtime_root, manifest["original_root"])
         (stage / "manifest.json").unlink()
         for directory in sorted((p for p in stage.rglob("*") if p.is_dir()), reverse=True):
             sync_directory(directory)
@@ -341,6 +320,31 @@ def restore(
         "asset_count": len(manifest["files"]) - 1,
         "rpo_snapshot_epoch": manifest["created_at"],
     }
+
+
+def finalize_database(stage, runtime_root, original_root):
+    with closing(sqlite3.connect(stage / "db/ofc.sqlite3")) as db, db:
+        if (
+            db.execute("PRAGMA integrity_check").fetchone()[0] != "ok"
+            or db.execute("PRAGMA foreign_key_check").fetchall()
+        ):
+            raise ValueError("Restored database integrity failed")
+        for table, column in [
+            ("uploaded_files", "stored_path"),
+            ("documents", "stored_docx_path"),
+        ]:
+            for ident, value in db.execute(f"SELECT id,{column} FROM {table}").fetchall():
+                if value:
+                    relative = Path(value).relative_to(original_root)
+                    db.execute(
+                        f"UPDATE {table} SET {column}=? WHERE id=?",
+                        (str(runtime_root / relative), ident),
+                    )
+        # Restored sessions are revoked; identities and memberships remain intact.
+        db.execute("DELETE FROM browser_sessions")
+        db.execute(
+            "UPDATE generation_jobs SET status='failed',outcome='restored_backup' WHERE status='running'"
+        )
 
 
 def reconcile(apply=False):

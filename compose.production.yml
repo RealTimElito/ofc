@@ -14,6 +14,7 @@ x-api: &api
     OFC_COOKIE_SECURE: "true"
   volumes:
     - ${OFC_STORAGE:?Set persistent OFC storage}:/data
+    - ${OFC_DATABASE_STORAGE:?Set qualified durable database storage}:/data/db
     - ${OFC_KEY_FILE:?Set protected encryption key file}:/run/secrets/ofc-key:ro
     - ${OFC_SOURCE_ROOT:?Set approved read-only source directory}:/sources:ro
   cpus: 2

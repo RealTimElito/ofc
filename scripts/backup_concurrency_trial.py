@@ -99,6 +99,15 @@ def main():
     )
     parser.add_argument("--label", required=True)
     parser.add_argument("--cycles", type=int, default=1)
+    parser.add_argument("--repository", action="store_true", help="Test immutable recovery points")
+    parser.add_argument(
+        "--cycle-interval", type=float, default=0, help="Minimum seconds between snapshots"
+    )
+    parser.add_argument(
+        "--interrupt-cycle", type=int, help="Kill an extra backup before this zero-based cycle"
+    )
+    parser.add_argument("--database-dir", type=Path, help="Isolated fast volume bound at /data/db")
+    parser.add_argument("--profile", action="store_true", help="Mount timing-only diagnostic shim")
     parser.add_argument("--restore-root", type=Path, help="Separate prepared restore filesystem")
     parser.add_argument("--max-gib", type=int, default=24)
     parser.add_argument("--output", type=Path, required=True)
@@ -119,6 +128,18 @@ def main():
         "--mount",
         f"type=bind,src={ROOT}/scripts/backup_boundary_worker.py,dst=/worker.py,readonly",
     ]
+    if args.repository:
+        mounts += [
+            "--mount",
+            f"type=bind,src={ROOT}/scripts/repository_boundary_worker.py,dst=/repository-worker.py,readonly",
+        ]
+    if args.database_dir:
+        mounts += ["--mount", f"type=bind,src={args.database_dir},dst=/data/db"]
+    if args.profile:
+        mounts += [
+            "--mount",
+            f"type=bind,src={ROOT}/scripts/qualification_profile.py,dst=/app/qualification_profile.py,readonly",
+        ]
     if args.restore_root:
         mounts += ["--mount", f"type=bind,src={args.restore_root},dst=/restore"]
     common = [
@@ -181,7 +202,7 @@ def main():
         "--no-new-privs",
         "--",
         "uvicorn",
-        "app.main:app",
+        "qualification_profile:app" if args.profile else "app.main:app",
         "--host",
         "0.0.0.0",
         "--port",
@@ -213,6 +234,8 @@ def main():
         transport="loopback HTTP diagnostic",
         security_profile="process NNP diagnostic; production container NNP gate remains open",
         cycles=[],
+        repository_mode=args.repository,
+        cycle_interval_seconds=args.cycle_interval,
         fixture=json.loads(execute("cat", "/trial/fixture.json")),
     )
     try:
@@ -294,10 +317,37 @@ def main():
                 for cycle in range(args.cycles):
                     archive = f"/backup/{args.label}-{cycle}.ofcb"
                     events = f"/trial/{args.label}-{cycle}.events.jsonl"
+                    if cycle and args.cycle_interval:
+                        prior_start = result["cycles"][-1]["backup"]["rpo_snapshot_epoch"]
+                        time.sleep(max(0, prior_start + args.cycle_interval - time.time()))
+                    if args.repository and cycle == args.interrupt_cycle:
+                        result["interruption"] = json.loads(
+                            execute(
+                                "python", "/repository-worker.py", "interrupt", "/backup/repository"
+                            )
+                        )
                     start = time.time()
-                    backup = json.loads(execute("python", "/worker.py", "backup", archive, events))
-                    completed = time.time()
-                    trace = [json.loads(line) for line in execute("cat", events).splitlines()]
+                    if args.repository:
+                        backup = json.loads(
+                            execute(
+                                "python", "/repository-worker.py", "backup", "/backup/repository"
+                            )
+                        )
+                        backup["rpo_snapshot_epoch"] = backup["snapshot_epoch"]
+                        completed = backup["independently_restorable_epoch"]
+                        trace = [
+                            {"event": "writer_lock_acquired", "epoch": backup["snapshot_epoch"]},
+                            {
+                                "event": "writer_lock_released",
+                                "epoch": backup["snapshot_epoch"] + backup["writer_lock_seconds"],
+                            },
+                        ]
+                    else:
+                        backup = json.loads(
+                            execute("python", "/worker.py", "backup", archive, events)
+                        )
+                        completed = time.time()
+                        trace = [json.loads(line) for line in execute("cat", events).splitlines()]
                     result["cycles"].append(
                         dict(
                             backup=backup,
@@ -326,6 +376,10 @@ def main():
         ledger_path = args.output.with_suffix(".edits.json")
         ledger_path.write_text(json.dumps(ledger, indent=2))
         shell("docker", "cp", str(ledger_path), name + ":/trial/ledger.json")
+        if args.profile:
+            args.output.with_suffix(".profile.jsonl").write_text(
+                execute("cat", "/tmp/ofc-profile.jsonl")
+            )
         restart = time.monotonic()
         shell("docker", "kill", "--signal", "KILL", name)
         shell("docker", "start", name)
@@ -386,21 +440,22 @@ def main():
             destination = f"{parent}/{args.label}-restored-{index}"
             began = time.time()
             cycle["restore_started_epoch"] = began
-            cycle["restore"] = json.loads(
-                execute(
-                    "python",
-                    "-m",
-                    "app.operations",
-                    "restore",
-                    cycle["archive"],
-                    "--key-file",
-                    "/trial/key",
-                    "--destination",
-                    destination,
-                    "--max-bytes",
-                    str(args.max_gib * 1024**3),
-                )
-            )
+            restore_command = [
+                "python",
+                "-m",
+                "app.backup_repository" if args.repository else "app.operations",
+                "restore",
+                "/backup/repository" if args.repository else cycle["archive"],
+                "--key-file",
+                "/trial/key",
+                "--destination",
+                destination,
+                "--max-bytes",
+                str(args.max_gib * 1024**3),
+            ]
+            if args.repository:
+                restore_command += ["--point", cycle["backup"]["point"]]
+            cycle["restore"] = json.loads(execute(*restore_command))
             cycle["recovery_verification"] = json.loads(
                 execute(
                     "python",

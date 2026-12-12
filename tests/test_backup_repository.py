@@ -1,0 +1,177 @@
+import base64
+import json
+import os
+import signal
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from app import backup_repository as repo
+from app.config import get_settings
+from app.operations import EncryptedWriter, read_key
+from conftest import login
+
+
+def key_file(tmp_path):
+    p = tmp_path / "key"
+    p.write_bytes(base64.urlsafe_b64encode(os.urandom(32)))
+    p.chmod(0o600)
+    return p
+
+
+def fixture(client):
+    login(client, "author")
+    upload = client.post(
+        "/api/files", files={"file": ("evidence.txt", b"SYNTHETIC original")}
+    ).json()
+    report = client.post("/api/reports", json={"title": "First", "file_ids": [upload["id"]]}).json()
+    return upload, report
+
+
+def test_reuse_restore_boundary_and_changed_missing_object(app_env, tmp_path):
+    client, _ = app_env
+    upload, report = fixture(client)
+    key, vault = key_file(tmp_path), tmp_path / "vault"
+    first = repo.backup(vault, key)
+    assert first["copied_assets"] == 1 and first["reused_assets"] == 0
+    assert (
+        first["snapshot_epoch"]
+        <= first["independently_restorable_epoch"]
+        <= first["current_published_epoch"]
+    )
+    changed = client.patch(
+        f"/api/reports/{report['id']}", json={"version": report["version"], "body_md": "Second"}
+    ).json()
+    second = repo.backup(vault, key)
+    assert second["copied_assets"] == 0 and second["reused_assets"] == 1
+    for point, expected in [(first, ""), (second, "Second")]:
+        target = tmp_path / point["point"]
+        repo.restore(vault, point["point"], target, key)
+        with sqlite3.connect(target / "db/ofc.sqlite3") as db:
+            assert db.execute("select body_md from report_projects").fetchone()[0] == expected
+            assert db.execute("select count(*) from browser_sessions").fetchone()[0] == 0
+            assert (
+                Path(
+                    db.execute("select stored_path from uploaded_files").fetchone()[0]
+                ).read_bytes()
+                == b"SYNTHETIC original"
+            )
+        assert all(p.stat().st_mode & 0o777 == 0o600 for p in target.rglob("*") if p.is_file())
+    manifest = repo.load_point(vault, second["point"], read_key(key))
+    asset = next(v for k, v in manifest["files"].items() if k != "db/ofc.sqlite3")
+    repo.object_path(vault, asset["object"]).unlink()
+    third = repo.backup(vault, key)
+    assert third["copied_assets"] == 1
+    assert changed["version"] == 2
+
+
+def test_capture_keeps_deleted_inode_and_database_boundary(app_env, tmp_path, monkeypatch):
+    client, _ = app_env
+    _, report = fixture(client)
+    root = get_settings().ofc_data_dir
+    with sqlite3.connect(get_settings().db_path) as db:
+        asset = Path(db.execute("select stored_path from uploaded_files").fetchone()[0])
+    original = repo.store_object
+    called = False
+
+    def during_copy(*args):
+        nonlocal called
+        if not called:
+            called = True
+            response = client.patch(
+                f"/api/reports/{report['id']}",
+                json={"version": report["version"], "body_md": "Later"},
+            )
+            assert response.status_code == 200
+            asset.unlink()
+            asset.write_bytes(b"new replacement")
+        return original(*args)
+
+    monkeypatch.setattr(repo, "store_object", during_copy)
+    key, vault = key_file(tmp_path), tmp_path / "vault"
+    point = repo.backup(vault, key)
+    target = tmp_path / "restored"
+    repo.restore(vault, point["point"], target, key)
+    assert (target / asset.relative_to(root)).read_bytes() == b"SYNTHETIC original"
+    with sqlite3.connect(target / "db/ofc.sqlite3") as db:
+        assert db.execute("select body_md from report_projects").fetchone()[0] == ""
+
+
+def test_killed_mid_copy_preserves_previous_point(app_env, tmp_path):
+    client, _ = app_env
+    fixture(client)
+    key, vault = key_file(tmp_path), tmp_path / "vault"
+    first = repo.backup(vault, key)
+    large = get_settings().themes_dir / "new.bin"
+    large.write_bytes(os.urandom(4 * 1024**2))
+    program = """
+import os,signal,sys
+from app import backup_repository as r
+original=r.EncryptedWriter.write
+count=0
+def interrupted(self,data):
+ global count
+ result=original(self,data);count+=len(data)
+ if count>=1024**2:os.kill(os.getpid(),signal.SIGKILL)
+ return result
+r.EncryptedWriter.write=interrupted
+r.backup(sys.argv[1],sys.argv[2])
+"""
+    env = os.environ | {"PYTHONPATH": str(Path(__file__).parents[1] / "backend")}
+    child = subprocess.run(
+        [sys.executable, "-c", program, str(vault), str(key)], env=env, capture_output=True
+    )
+    assert child.returncode == -signal.SIGKILL
+    assert (vault / "CURRENT").read_text().strip() == first["point"]
+    assert len(list((vault / "points").glob("*.ofcp"))) == 1
+    restored = tmp_path / "preceding"
+    repo.restore(vault, None, restored, key)
+    assert not (restored / "themes/new.bin").exists()
+    # No lock or partial object blocks a subsequent valid recovery point.
+    next_point = repo.backup(vault, key)
+    assert next_point["copied_assets"] == 1 and next_point["reused_assets"] == 1
+
+
+@pytest.mark.parametrize("damage", ["object", "manifest", "trailing", "wrong_key", "limit"])
+def test_fail_closed_without_destination(app_env, tmp_path, damage):
+    client, _ = app_env
+    fixture(client)
+    key, vault = key_file(tmp_path), tmp_path / "vault"
+    point = repo.backup(vault, key)
+    if damage == "object":
+        p = next((vault / "objects").glob("*.ofco"))
+    elif damage in ("manifest", "trailing"):
+        p = repo.point_path(vault, point["point"])
+    if damage in ("object", "manifest"):
+        value = bytearray(p.read_bytes())
+        value[-1] ^= 1
+        p.write_bytes(value)
+    elif damage == "trailing":
+        with p.open("ab") as out:
+            out.write(b"extra")
+    elif damage == "wrong_key":
+        key.write_bytes(base64.urlsafe_b64encode(os.urandom(32)))
+    with pytest.raises(Exception):
+        repo.restore(
+            vault, None, tmp_path / "bad", key, max_bytes=1 if damage == "limit" else 128 * 1024**3
+        )
+    assert not (tmp_path / "bad").exists()
+    assert not list(tmp_path.glob(".ofc-restore-*"))
+
+
+def test_authenticated_manifest_cannot_escape(app_env, tmp_path):
+    key, vault = key_file(tmp_path), tmp_path / "vault"
+    point = repo.backup(vault, key)
+    manifest = repo.load_point(vault, point["point"], read_key(key))
+    manifest["files"]["../escape"] = manifest["files"]["db/ofc.sqlite3"]
+    target = repo.point_path(vault, point["point"])
+    with target.open("wb") as out:
+        writer = EncryptedWriter(out, read_key(key))
+        writer.write(json.dumps(manifest).encode())
+        writer.finish()
+    with pytest.raises(ValueError, match="path"):
+        repo.restore(vault, None, tmp_path / "bad", key)
+    assert not (tmp_path / "escape").exists()
+    assert not (tmp_path / "bad").exists()

@@ -73,7 +73,7 @@ def main():
     ):
         vault = Path(vault_name)
         scratch = Path(name)
-        for directory in ("data", "sources", "tls", "backups"):
+        for directory in ("data", "database", "sources", "tls", "backups"):
             (scratch / directory).mkdir()
         (scratch / "key").write_text(secrets.token_hex(32))
         (scratch / "key").chmod(0o600)
@@ -150,6 +150,7 @@ def main():
             "OFC_API_IMAGE": args.api_image,
             "OFC_UI_IMAGE": args.ui_image,
             "OFC_STORAGE": str(scratch / "data"),
+            "OFC_DATABASE_STORAGE": str(scratch / "database"),
             "OFC_KEY_FILE": str(scratch / "key"),
             "OFC_SOURCE_ROOT": str(scratch / "sources"),
             "OFC_TLS_DIR": str(scratch / "tls"),
@@ -192,7 +193,7 @@ def main():
         setup = """import os
 from pathlib import Path
 for p in Path('/trial').iterdir():
- if p.name in ('data','sources','backups','key','backup-key'):os.chown(p,10001,10001)
+ if p.name in ('data','database','sources','backups','key','backup-key'):os.chown(p,10001,10001)
 for p in Path('/trial/sources').iterdir():os.chown(p,10001,10001)
 for p in Path('/trial/tls').iterdir():os.chown(p,101,101);p.chmod(0o444)
 """
@@ -552,6 +553,7 @@ with Session(get_engine()) as db:
             )
             compose("down")
             env["OFC_STORAGE"] = str(vault / "restored")
+            env["OFC_DATABASE_STORAGE"] = str(vault / "restored/db")
             compose("--profile", "maintenance", "run", "--rm", "-T", "migrate")
             recovered_snapshot = recovery_inventory(compose, stopped=True)
             result["recovered_snapshot_newest_commit_epoch"] = recovered_snapshot[
@@ -639,6 +641,7 @@ with Session(get_engine()) as db:
                 env["OFC_API_IMAGE"] = args.previous_api_image
                 env["OFC_UI_IMAGE"] = args.previous_ui_image
                 env["OFC_STORAGE"] = str(vault / "rollback")
+                env["OFC_DATABASE_STORAGE"] = str(vault / "rollback/db")
                 compose("--profile", "maintenance", "run", "--rm", "-T", "migrate")
                 compose("up", "-d", "--wait", "--wait-timeout", "90", "stub", "api", "ui")
                 checks = verify_restored(compose, before)
