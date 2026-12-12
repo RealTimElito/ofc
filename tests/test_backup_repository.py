@@ -181,3 +181,47 @@ def test_object_and_manifest_keys_are_domain_separated():
     key = bytes(32)
     assert repo.object_key(key, "object", "a" * 32) != repo.object_key(key, "point", "a" * 32)
     assert repo.object_key(key, "object", "a" * 32) != repo.object_key(key, "object", "b" * 32)
+
+
+@pytest.mark.parametrize("hard_limited", [False, True])
+def test_descriptor_budget_above_default_and_failure_preserves_point(
+    app_env, tmp_path, hard_limited
+):
+    client, _ = app_env
+    fixture(client)
+    key, vault = key_file(tmp_path), tmp_path / "vault"
+    previous = repo.backup(vault, key)
+    for i in range(96):
+        (get_settings().themes_dir / f"descriptor-{i}.bin").write_bytes(b"synthetic")
+    program = """
+import json,resource,sys
+from app import backup_repository as r
+soft,hard=resource.getrlimit(resource.RLIMIT_NOFILE)
+limited=sys.argv[3]=='True'
+resource.setrlimit(resource.RLIMIT_NOFILE,(64,64 if limited else hard))
+try:
+ result=r.backup(sys.argv[1],sys.argv[2])
+ assert not limited
+ assert result['file_descriptor_limits']['soft']>=161
+ assert resource.getrlimit(resource.RLIMIT_NOFILE)[0]==64
+ print(json.dumps({'passed':True,'limits':result['file_descriptor_limits']}))
+except ValueError as error:
+ assert limited and 'hard limit' in str(error)
+ print(json.dumps({'hard_limit_failure':True}))
+"""
+    env = os.environ | {"PYTHONPATH": str(Path(__file__).parents[1] / "backend")}
+    child = subprocess.run(
+        [sys.executable, "-c", program, str(vault), str(key), str(hard_limited)],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert child.returncode == 0, child.stderr
+    result = json.loads(child.stdout)
+    if hard_limited:
+        assert result["hard_limit_failure"]
+        assert (vault / "CURRENT").read_text().strip() == previous["point"]
+        repo.restore(vault, None, tmp_path / "preceding", key)
+    else:
+        assert result["passed"]
+        assert (vault / "CURRENT").read_text().strip() != previous["point"]

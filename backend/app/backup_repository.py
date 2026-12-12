@@ -11,11 +11,12 @@ import io
 import json
 import os
 import re
+import resource
 import sqlite3
 import tempfile
 import time
 import uuid
-from contextlib import ExitStack, closing
+from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 
 from cryptography.hazmat.primitives import hashes
@@ -47,6 +48,21 @@ def object_key(key, kind, ident):
         salt=None,
         info=f"OFC-OBJECTS-1/{kind}/{ident}".encode(),
     ).derive(key)
+
+
+@contextmanager
+def descriptor_budget(required):
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if hard != resource.RLIM_INFINITY and required > hard:
+        raise ValueError("Backup file descriptor hard limit is insufficient")
+    raised = soft != resource.RLIM_INFINITY and required > soft
+    if raised:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (required, hard))
+    try:
+        yield {"soft": required if raised else soft, "hard": hard, "required": required}
+    finally:
+        if raised:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
 
 
 def identity(stat):
@@ -191,7 +207,11 @@ def backup(repository, key_file):
                 captured = time.time()
                 source.execute("BEGIN")
                 source.execute("SELECT count(*) FROM sqlite_schema").fetchone()
-                for path in sorted(referenced_assets(source, root)):
+                assets = sorted(referenced_assets(source, root))
+                # Adjust only this process's soft limit, within its existing hard limit.
+                # ExitStack restores it after the pinned descriptors have closed.
+                descriptors = stack.enter_context(descriptor_budget(len(assets) + 64))
+                for path in assets:
                     stat = regular(path)
                     rel = str(path.relative_to(root))
                     old = prior.get(rel)
@@ -270,6 +290,7 @@ def backup(repository, key_file):
                 "seconds": time.monotonic() - started,
                 "writer_lock_seconds": lock_seconds,
                 "asset_count": len(files) - 1,
+                "file_descriptor_limits": descriptors,
                 "copied_assets": len(new_files),
                 "reused_assets": len(files) - 1 - len(new_files),
                 "copied_asset_bytes": copied_bytes,

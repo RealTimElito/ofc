@@ -62,15 +62,33 @@ def main():
         result = interrupted_copy(path)
     elif mode == "pause-mid-copy":
         write = repository.EncryptedWriter.write
+        connect = repository.sqlite3.connect
+        boundary = {}
+
+        class Connection(repository.sqlite3.Connection):
+            def execute(self, sql, *args, **kwargs):
+                result = super().execute(sql, *args, **kwargs)
+                if sql == "SELECT count(*) FROM sqlite_schema":
+                    boundary["snapshot_established_epoch"] = time.time()
+                return result
+
+        repository.sqlite3.connect = lambda *a, **k: connect(*a, **(k | {"factory": Connection}))
 
         def pause(self, data):
             result = write(self, data)
             if len(data) >= 1024**2:
-                Path("/trial/repository-interruption.ready").write_text(
+                ready = Path("/trial/repository-interruption.ready")
+                temporary = ready.with_suffix(".temporary")
+                temporary.write_text(
                     json.dumps(
-                        {"mid_copy_epoch": time.time(), "plaintext_bytes_written": len(data)}
+                        {
+                            **boundary,
+                            "mid_copy_epoch": time.time(),
+                            "plaintext_bytes_written": len(data),
+                        }
                     )
                 )
+                temporary.replace(ready)
                 while True:
                     time.sleep(1)
             return result

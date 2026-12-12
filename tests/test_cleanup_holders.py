@@ -58,6 +58,18 @@ def test_cleanup_output_allowlist_excludes_synthetic_credentials(tmp_path):
     repeat = subprocess.run(r.args, capture_output=True, text=True, check=True)
     assert repeat.stdout == r.stdout and not repeat.stderr
 
+    # Device-wide cleanup must also identify a bind mount at another path without emitting it.
+    with (p / "mountinfo").open("a") as out:
+        out.write(f"11 9 252:0 / /bind-{secret} rw - ext4 {secret} rw\n")
+    aliases = subprocess.run(r.args[:-2], capture_output=True, text=True, check=True)
+    assert secret not in aliases.stdout + aliases.stderr
+    holders = json.loads(aliases.stdout)["holders"]
+    assert [h["mount_id"] for h in holders] == [10, 11]
+    assert all(
+        set(h) == {"pid", "mount_namespace", "mount_id", "parent_mount_id", "read_only"}
+        for h in holders
+    )
+
 
 def test_cleanup_errors_do_not_echo_secret_path(tmp_path):
     secret = "SYNTHETIC_" + os.urandom(24).hex()

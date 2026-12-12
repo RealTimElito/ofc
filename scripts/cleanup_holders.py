@@ -19,7 +19,11 @@ def inspect_holders(proc, major, minor, target):
                 continue
             for line in (process / "mountinfo").read_text().splitlines():
                 fields = line.split()
-                if len(fields) < 7 or fields[2] != device or fields[4] != target:
+                if (
+                    len(fields) < 7
+                    or fields[2] != device
+                    or (target is not None and fields[4] != target)
+                ):
                     continue
                 if not fields[0].isdecimal() or not fields[1].isdecimal():
                     continue
@@ -47,7 +51,9 @@ def main():
     parser = SafeParser(description=__doc__)
     parser.add_argument("--major", type=int, required=True)
     parser.add_argument("--minor", type=int, required=True)
-    parser.add_argument("--mountpoint", required=True)
+    parser.add_argument(
+        "--mountpoint", help="Optional exact mountpoint filter; omit to include bind aliases"
+    )
     parser.add_argument("--proc-root", type=Path, default=Path("/proc"))
     args = parser.parse_args()
     if args.major < 0 or args.minor < 0:
