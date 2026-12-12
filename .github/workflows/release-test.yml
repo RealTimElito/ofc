@@ -22,4 +22,15 @@ jobs:
           cd frontend
           npm ci
           npx playwright install --with-deps chromium
-      - run: OFC_PYTHON=.venv/bin/python scripts/release-test --full --scan
+      - name: Use the release SQLite library for host checks
+        run: |
+          docker build --target sqlite-build -f docker/Dockerfile.api -t ofc-sqlite-ci .
+          sqlite_container=$(docker create ofc-sqlite-ci)
+          trap 'docker rm "$sqlite_container" >/dev/null' EXIT
+          mkdir -p "$RUNNER_TEMP/ofc-sqlite"
+          docker cp "$sqlite_container:/opt/ofc-sqlite/lib" "$RUNNER_TEMP/ofc-sqlite/"
+          printf '%s\n' "LD_LIBRARY_PATH=$RUNNER_TEMP/ofc-sqlite/lib" >> "$GITHUB_ENV"
+      - name: Run full release tests and dependency scans
+        run: |
+          PYTHONPATH=backend .venv/bin/python -c 'import sqlite3; from app.db.session import require_safe_sqlite; require_safe_sqlite(); print("Release SQLite:", sqlite3.sqlite_version)'
+          OFC_PYTHON=.venv/bin/python scripts/release-test --full --scan
