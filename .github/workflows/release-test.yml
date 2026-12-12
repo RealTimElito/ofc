@@ -33,4 +33,10 @@ jobs:
       - name: Run full release tests and dependency scans
         run: |
           PYTHONPATH=backend .venv/bin/python -c 'import sqlite3; from app.db.session import require_safe_sqlite; require_safe_sqlite(); print("Release SQLite:", sqlite3.sqlite_version)'
-          OFC_PYTHON=.venv/bin/python scripts/release-test --full --scan
+          OFC_PYTHON=.venv/bin/python scripts/release-test --full --scan --output-dir release/ci
+      - name: Preserve release evidence even when a check fails
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release/ci/
