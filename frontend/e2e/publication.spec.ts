@@ -6,14 +6,26 @@ async function signIn(page: Page,user:string) {
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sign out'})).toBeVisible();
 }
+async function signOut(page: Page) {
+  await page.getByRole('button',{name:'Sign out'}).click();
+  // The click does not await SessionGate's asynchronous logout request. Reloading
+  // before the sign-in form returns can abort logout and retain the old session.
+  await expect(page.getByLabel('Username',{exact:true})).toBeVisible();
+  expect((await page.request.get('/api/auth/me')).status()).toBe(401);
+}
 test('author and independent reviewer publish only the approved revision; admin manages accounts',async({page})=>{
+  // Model a slow logout so role switching cannot rely on local request timing.
+  await page.route('**/api/auth/logout', async route => {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    await route.continue();
+  }, { times: 1 });
   await signIn(page,'author');
   await expect(page.getByText('BETA_SENTINEL')).toHaveCount(0);
   await page.getByRole('link',{name:'Alpha synthetic'}).click();
   const denied=await page.request.get('/api/reports/1/export.md');expect(denied.status()).toBe(409);
   await page.getByRole('button',{name:'Submit for review'}).click();
   await expect(page.getByLabel('Publication review')).toContainText('review');
-  await page.getByRole('button',{name:'Sign out'}).click();
+  await signOut(page);
   await signIn(page,'reviewer');
   await page.getByRole('link',{name:'Alpha synthetic'}).click();
   await page.getByLabel('Qualitative review notes').fill('Reviewed the frozen passage and confirmed the supported figure.');
@@ -22,15 +34,15 @@ test('author and independent reviewer publish only the approved revision; admin 
   const download=page.waitForEvent('download');
   await page.getByRole('link',{name:'Export Word (.docx)',exact:true}).click();
   expect((await download).suggestedFilename()).toBe('report_1.docx');
-  await page.getByRole('button',{name:'Sign out'}).click();
+  await signOut(page);
   await signIn(page,'author');await page.getByRole('link',{name:'Alpha synthetic'}).click();
   await page.getByRole('button',{name:'Publish to library'}).click();
   await expect(page.getByLabel('Publication review')).toContainText('published');
-  await page.getByRole('button',{name:'Sign out'}).click();
+  await signOut(page);
   await signIn(page,'outsider');
   await expect(page.getByText('Alpha synthetic')).toHaveCount(0);
   expect((await page.request.get('/api/reports/1')).status()).toBe(404);
-  await page.getByRole('button',{name:'Sign out'}).click();
+  await signOut(page);
   await signIn(page,'admin');await page.getByRole('link',{name:'Administration',exact:true}).click();
   await page.getByLabel('New username').fill('browser-created');
   await page.getByLabel('Initial password').fill('synthetic-created-password');

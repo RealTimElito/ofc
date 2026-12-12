@@ -1,0 +1,319 @@
+{
+  "base_commit": "38138ec08cd08a1dc4a607762400668120ee0e19",
+  "branch": "codex/postmerge-session-ci",
+  "ci_failure": {
+    "run": 49025056563,
+    "job": 150795530700,
+    "step": 6,
+    "subcommand": "npx playwright test",
+    "artifact_sha256": "f7ca988164b3371a526205f1d06c5f23f22bd2a88ed38c1306c402f844544f73"
+  },
+  "reproduction": {
+    "synthetic": true,
+    "host": "Spock",
+    "ports": [
+      28181,
+      28182
+    ],
+    "workers": 1,
+    "logout_request_delay_ms": 250,
+    "test_timeout_ms": 30000,
+    "baseline": "Unchanged 38138ec test navigation, with only first-logout network delay injected.",
+    "fix": "Await sign-in form and assert GET /api/auth/me returns 401 before next sign-in.",
+    "same_delay_before_and_after": true,
+    "initial_attempt": "A cold-start attempt timed out at the first page.goto before reaching logout; retained separately under release/postmerge-ci/cold-start, not counted as reproduction."
+  },
+  "before": {
+    "stats": {
+      "startTime": "2026-12-12T21:01:25.210Z",
+      "duration": 33538.941000000006,
+      "expected": 0,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "sha256": "8464b4124dd824c3b9cbaf8c330d66bd8d1a8879a225200b6922fdecf39983c7"
+  },
+  "after": {
+    "stats": {
+      "startTime": "2026-12-12T21:02:58.932Z",
+      "duration": 6098.82,
+      "expected": 1,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "sha256": "8c40e625ff44d3a59b48496e09a8bfc4eae413bdbeac240c05f7f06cd6291e09"
+  },
+  "before_auth_timeline": [
+    {
+      "time": "2026-12-12T21:01:40.764Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:01:40.765Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:01:40.913Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:01:41.074Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:01:41.074Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:01:41.190Z",
+      "path": "/api/auth/logout",
+      "method": "POST",
+      "status": -1,
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "time": "2026-12-12T21:01:41.263Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:01:41.263Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    }
+  ],
+  "after_auth_timeline": [
+    {
+      "time": "2026-12-12T21:03:01.783Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:01.783Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:01.933Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.097Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.098Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.220Z",
+      "path": "/api/auth/logout",
+      "method": "POST",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.573Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.573Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.693Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.819Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.819Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.135Z",
+      "path": "/api/auth/logout",
+      "method": "POST",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.220Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.220Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.343Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.464Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.465Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.619Z",
+      "path": "/api/auth/logout",
+      "method": "POST",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.705Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.705Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.840Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.903Z",
+      "path": "/api/auth/logout",
+      "method": "POST",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.982Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.982Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:04.106Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 200,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:02.518Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.168Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.653Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    },
+    {
+      "time": "2026-12-12T21:03:03.931Z",
+      "path": "/api/auth/me",
+      "method": "GET",
+      "status": 401,
+      "failure": null
+    }
+  ],
+  "test_source_sha256": "8bd6e7be2c248a5c07b85713b0245498ff1b1f6fc0b71e3baae92b845a49e1a3",
+  "preserved_bundle": {
+    "commit": "4b88169b4abf637dedbb62449cc496065d95d96b",
+    "sha256": "7720eae50538134e50e654f1b0178717b60058fc1b5421a391e746cb1ea0902d",
+    "verified": true
+  },
+  "bundle_38138ec": "Not built: original post-merge CI failed.",
+  "production_deployment": "Not performed; approval pending."
+}
