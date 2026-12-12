@@ -168,10 +168,16 @@ def test_authenticated_manifest_cannot_escape(app_env, tmp_path):
     manifest["files"]["../escape"] = manifest["files"]["db/ofc.sqlite3"]
     target = repo.point_path(vault, point["point"])
     with target.open("wb") as out:
-        writer = EncryptedWriter(out, read_key(key))
+        writer = EncryptedWriter(out, repo.object_key(read_key(key), "point", point["point"]))
         writer.write(json.dumps(manifest).encode())
         writer.finish()
     with pytest.raises(ValueError, match="path"):
         repo.restore(vault, None, tmp_path / "bad", key)
     assert not (tmp_path / "escape").exists()
     assert not (tmp_path / "bad").exists()
+
+
+def test_object_and_manifest_keys_are_domain_separated():
+    key = bytes(32)
+    assert repo.object_key(key, "object", "a" * 32) != repo.object_key(key, "point", "a" * 32)
+    assert repo.object_key(key, "object", "a" * 32) != repo.object_key(key, "object", "b" * 32)

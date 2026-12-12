@@ -18,6 +18,9 @@ import uuid
 from contextlib import ExitStack, closing
 from pathlib import Path
 
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
 from app.config import get_settings
 from app.operations import (
     CHUNK,
@@ -31,6 +34,19 @@ from app.operations import (
 
 POINT_LIMIT = 16 * 1024**2
 IDENTIFIER = re.compile(r"[0-9a-f]{32}")
+
+
+def object_key(key, kind, ident):
+    # Each immutable object/manifest uses a separate key: OFCB1's random nonce
+    # prefix is never shared across thousands of encryptions under one key.
+    if kind not in ("object", "point") or not IDENTIFIER.fullmatch(ident):
+        raise ValueError("Invalid encryption domain")
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
+        info=f"OFC-OBJECTS-1/{kind}/{ident}".encode(),
+    ).derive(key)
 
 
 def identity(stat):
@@ -60,7 +76,9 @@ def load_point(repository, point, key):
     regular(path)
     with (
         path.open("rb") as source,
-        io.BufferedReader(DecryptedReader(source, key, POINT_LIMIT)) as reader,
+        io.BufferedReader(
+            DecryptedReader(source, object_key(key, "point", point), POINT_LIMIT)
+        ) as reader,
     ):
         data = json.loads(reader.read())
     if data.get("format") != "OFC-OBJECTS-1" or data.get("point") != point:
@@ -101,7 +119,7 @@ def store_object(repository, source, key, staging):
     with temporary.open("xb") as stream:
         temporary.chmod(0o600)
         output = DigestWriter(stream)
-        writer = EncryptedWriter(output, key)
+        writer = EncryptedWriter(output, object_key(key, "object", ident))
         while data := source.read(CHUNK):
             digest.update(data)
             count += len(data)
@@ -228,7 +246,7 @@ def backup(repository, key_file):
             temporary = staging / "point"
             with temporary.open("xb") as out:
                 temporary.chmod(0o600)
-                writer = EncryptedWriter(out, key)
+                writer = EncryptedWriter(out, object_key(key, "point", point))
                 writer.write(data)
                 writer.finish()
             target = point_path(repository, point)
@@ -287,7 +305,7 @@ def restore(repository, point, destination, key_file, max_bytes=128 * 1024**3, m
             if not isinstance(rel, str) or Path(rel).is_absolute() or ".." in Path(rel).parts:
                 raise ValueError("Invalid recovery point path")
             path = contained(stage / rel, stage)
-            path.parent.mkdir(parents=True, exist_ok=True)
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             obj = object_path(repository, record["object"])
             if regular(obj).st_size != record["cipher_bytes"]:
                 raise ValueError("Object size mismatch")
@@ -295,7 +313,11 @@ def restore(repository, point, destination, key_file, max_bytes=128 * 1024**3, m
             with obj.open("rb") as src, path.open("xb") as out:
                 path.chmod(0o600)
                 source = DigestReader(src)
-                with io.BufferedReader(DecryptedReader(source, key, record["bytes"])) as reader:
+                with io.BufferedReader(
+                    DecryptedReader(
+                        source, object_key(key, "object", record["object"]), record["bytes"]
+                    )
+                ) as reader:
                     while data := reader.read(CHUNK):
                         digest.update(data)
                         count += len(data)
