@@ -101,6 +101,9 @@ def main():
     parser.add_argument("--cycles", type=int, default=1)
     parser.add_argument("--repository", action="store_true", help="Test immutable recovery points")
     parser.add_argument(
+        "--separate-backup", action="store_true", help="Run bulk I/O in its own bounded container"
+    )
+    parser.add_argument(
         "--cycle-interval", type=float, default=0, help="Minimum seconds between snapshots"
     )
     parser.add_argument(
@@ -217,6 +220,38 @@ def main():
             "docker", "exec", name, "setpriv", "--no-new-privs", "--", *arguments, **kwargs
         )
 
+    worker_runs = []
+
+    def backup_execute(*arguments):
+        if not args.separate_backup:
+            return execute(*arguments)
+        worker_name = name + "-backup"
+        worker_runs.append(
+            {
+                "started_epoch": time.time(),
+                "container": worker_name,
+                "memory_bytes": 1024**3,
+                "cpus": 2,
+            }
+        )
+        try:
+            return shell(
+                "docker",
+                "run",
+                "--rm",
+                "--name",
+                worker_name,
+                "--network",
+                "none",
+                *common,
+                args.image,
+                "--no-new-privs",
+                "--",
+                *arguments,
+            )
+        finally:
+            worker_runs[-1]["finished_epoch"] = time.time()
+
     stop = threading.Event()
     monitor_stop = threading.Event()
     monitor = None
@@ -235,6 +270,8 @@ def main():
         security_profile="process NNP diagnostic; production container NNP gate remains open",
         cycles=[],
         repository_mode=args.repository,
+        separate_backup_container=args.separate_backup,
+        backup_worker_runs=worker_runs,
         cycle_interval_seconds=args.cycle_interval,
         fixture=json.loads(execute("cat", "/trial/fixture.json")),
     )
@@ -322,14 +359,14 @@ def main():
                         time.sleep(max(0, prior_start + args.cycle_interval - time.time()))
                     if args.repository and cycle == args.interrupt_cycle:
                         result["interruption"] = json.loads(
-                            execute(
+                            backup_execute(
                                 "python", "/repository-worker.py", "interrupt", "/backup/repository"
                             )
                         )
                     start = time.time()
                     if args.repository:
                         backup = json.loads(
-                            execute(
+                            backup_execute(
                                 "python", "/repository-worker.py", "backup", "/backup/repository"
                             )
                         )
@@ -344,7 +381,7 @@ def main():
                         ]
                     else:
                         backup = json.loads(
-                            execute("python", "/worker.py", "backup", archive, events)
+                            backup_execute("python", "/worker.py", "backup", archive, events)
                         )
                         completed = time.time()
                         trace = [json.loads(line) for line in execute("cat", events).splitlines()]

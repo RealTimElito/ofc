@@ -34,6 +34,7 @@ with a.output.open("x") as out:
                 "io.stat",
                 "io.pressure",
                 "memory.events",
+                "memory.pressure",
                 "memory.current",
             ]:
                 row[name] = (root / name).read_text()
