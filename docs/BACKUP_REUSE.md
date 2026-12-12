@@ -2,6 +2,8 @@
 
 Reference candidate `30b705702ee69919f4c8c29b33c5053d6ebd4f9a`, bundle SHA256 `410e10ff9c698e7b9a78f3ce33fb65cf97cb9a6cf4d22ac0ce2fc9ac34b6f843`, and its evidence remain preserved. The follow-up is on `codex/backup-reuse`. Final measured results and image identities are supplied in the sealed scorecard.
 
+For runtime `4b88169b4abf637dedbb62449cc496065d95d96b`, the [current scorecard](RELEASE_SCORECARD.md) closes steady-state same-host backup and recovery for the measured layout and workload. The sealed bundle is unchanged. Before initial production writes, or after backup storage replacement/reseed, complete the [first-point admission procedure](RECOVERY_POINT_ADMISSION.md). Independent-host recovery and real-Qwen mixed-load acceptance remain in the [qualification handoff](QUALIFICATION_HANDOFF.md).
+
 ## Restricted cleanup diagnostic
 
 Use `python scripts/cleanup_holders.py --major N --minor N`, with sufficient read permissions, to identify holders of a disposable filesystem, including bind aliases. An optional `--mountpoint EXACT_PATH` narrows the lookup. Output is an explicit allowlist of numeric device/PID/namespace/mount IDs and the read-only flag. It never reads command lines, environment variables or process names, and never prints raw mount lines or exception messages. It performs no unmount, service change or credential rotation. Tests insert synthetic credentials in metadata, malformed inputs and error paths and assert their absence from both output streams. Do not use the former broad command-line listing. File-sharing credential rotation belongs to its operator.

@@ -2,6 +2,8 @@
 
 Prepared for independent review; no risk acceptance is recorded. This packet describes scanner findings and preliminary reachability reasoning, not an exploitability verdict.
 
+For tested runtime `4b88169b4abf637dedbb62449cc496065d95d96b`, use the exact bundle/checksum in [the scorecard](RELEASE_SCORECARD.md) and its `qualification/SECURITY_REVIEW_DELTA.md`, `fresh-image-scans/` and SBOMs. The historical scans below describe the earlier reference, not a new scan of the current candidate. Independent sign-off, all 47 recorded high API-image findings, container-level NNP and firewall qualification remain open despite closure of the steady-state same-host backup/recovery gates. See [the remaining qualification handoff](QUALIFICATION_HANDOFF.md) for review scope and ownership.
+
 Reference candidate: `e99ef658b89ec75b5f21875a87385216251925f5`. Reference API image configuration digest: `sha256:528b1b82477d646b7eb887ef4f126243097f5085adc9899871429186df9120d4`. These locally built images have no registry manifest digest; the bundle manifest records image IDs and the image archive checksum.
 
 Scanner: Trivy 0.77.0, image `aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36`. Database schema 2; updated 2026-12-09 13:20:02 UTC, downloaded 19:58:00 UTC, next update 2026-12-10 13:20:02 UTC. See the captured scanner metadata for subsecond timestamps.
