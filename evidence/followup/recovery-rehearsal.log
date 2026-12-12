@@ -1,0 +1,31 @@
+Traceback (most recent call last):
+  File "/mnt/8TB1/tim/gigglebyte/ofc-qualification/scripts/deployment_trial.py", line 583, in <module>
+    main()
+  File "/mnt/8TB1/tim/gigglebyte/ofc-qualification/scripts/deployment_trial.py", line 238, in main
+    compose("up", "-d", "--wait", "--wait-timeout", "90", "stub", "api", "ui")
+  File "/mnt/8TB1/tim/gigglebyte/ofc-qualification/scripts/deployment_trial.py", line 175, in compose
+    raise RuntimeError("Compose " + str(cmd) + " failed: " + p.stderr[-3000:])
+RuntimeError: Compose ('up', '-d', '--wait', '--wait-timeout', '90', 'stub', 'api', 'ui') failed:  Network ofc-trial-64650bc8_ingress  Creating
+ Network ofc-trial-64650bc8_ingress  Created
+ Container ofc-trial-64650bc8-api-1  Creating
+ Container ofc-trial-64650bc8-stub-1  Creating
+ Container ofc-trial-64650bc8-stub-1  Created
+ Container ofc-trial-64650bc8-api-1  Created
+ Container ofc-trial-64650bc8-ui-1  Creating
+ Container ofc-trial-64650bc8-ui-1  Created
+ Container ofc-trial-64650bc8-api-1  Starting
+ Container ofc-trial-64650bc8-stub-1  Starting
+ Container ofc-trial-64650bc8-stub-1  Started
+ Container ofc-trial-64650bc8-api-1  Started
+ Container ofc-trial-64650bc8-api-1  Waiting
+ Container ofc-trial-64650bc8-api-1  Error
+dependency failed to start: container ofc-trial-64650bc8-api-1 is unhealthy
+
+4ca74-ui-1  Started
+ Container ofc-trial-1874ca74-ui-1  Waiting
+ Container ofc-trial-1874ca74-stub-1  Waiting
+ Container ofc-trial-1874ca74-api-1  Waiting
+ Container ofc-trial-1874ca74-api-1  Healthy
+ Container ofc-trial-1874ca74-stub-1  Healthy
+application not healthy after 1m30s
+

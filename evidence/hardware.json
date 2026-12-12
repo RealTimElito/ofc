@@ -1,0 +1,10 @@
+{
+  "host": "spock",
+  "observed_utc": "2026-12-09T20:14:48.809024+00:00",
+  "platform": "Linux-6.17.0-41-generic-x86_64-with-glibc2.42",
+  "cpu": "AMD Ryzen 9 7900X 12-Core Processor",
+  "logical_cpus": 24,
+  "memory_total_kib": "128645704 kB",
+  "gpu": "NVIDIA GeForce RTX 5090, 32607 MiB, 34 MiB, 0 %",
+  "conditions": "Workspace and ssh spock reach the same host. Synthetic model in disposable Docker service; concurrent existing services left running. Spockify activity not measured because no real-model load was performed. Read/burst fixture uses one short factual passage per report; it does not qualify 10 MiB documents. Docker CPU/RAM limits applied as in Compose; no-new-privileges disabled only for labeled diagnostics."
+}

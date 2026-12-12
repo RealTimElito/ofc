@@ -1,0 +1,8 @@
+{
+  "commit": "e99ef658b89ec75b5f21875a87385216251925f5",
+  "branch": "codex/production-hardening",
+  "bundle": "/home/tim/gigglebyte/ofc-hardening/release/ofc-e99ef658b89ec75b5f21875a87385216251925f5.tar",
+  "bundle_sha256": "7a1a9b6546587eb2728b790fd5eaeb15eb2c46b4ef5f4d8b0156f061b664e9e0",
+  "scorecard_sha256": "c76c0e1a508d5da53111dd56737f80a7d8092d3cbf981e05a35ec4bcbcf535a8",
+  "reference_clean": true
+}

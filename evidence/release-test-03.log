@@ -1,0 +1,13 @@
+
+> ofc-ui@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 50 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:  0.29 kB
+dist/assets/index-aH_iMZdg.css   21.54 kB │ gzip:  4.75 kB
+dist/assets/index-B_3FvqRd.js   254.17 kB │ gzip: 78.51 kB
+✓ built in 703ms

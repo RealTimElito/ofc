@@ -1,0 +1,84 @@
+{
+  "config": "/home/tim/agentHub/docker/litellm.yaml",
+  "models": [
+    {
+      "model_name": "llama3.2-3b",
+      "model": "ollama_chat/llama3.2:3b",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "llama",
+      "model": "ollama_chat/llama3.2:3b",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "llama3.2-3b-cpu",
+      "model": "ollama_chat/llama3.2-3b-cpu",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "llama3.1-8b",
+      "model": "ollama_chat/llama3.1:8b",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "llama3.2-8b",
+      "model": "ollama_chat/llama3.1:8b",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "gemma4-12b",
+      "model": "ollama_chat/gemma4:12b",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "codestral",
+      "model": "ollama_chat/codestral",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "devstral-small-2",
+      "model": "ollama_chat/devstral-small-2",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "devstral-2",
+      "model": "ollama_chat/devstral-2",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "orchestrator",
+      "model": "ollama_chat/llama3.2-3b-cpu",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "orchestrator-fallback",
+      "model": "ollama_chat/llama3.1:8b",
+      "api_base": "http://ollama:11434"
+    },
+    {
+      "model_name": "spockify-auto",
+      "model": "openai/spockify-auto",
+      "api_base": "http://router:4100/v1"
+    },
+    {
+      "model_name": "spockify-room",
+      "model": "openai/spockify-room",
+      "api_base": "http://router:4100/v1"
+    },
+    {
+      "model_name": "gpt-oss-120b-Fable-5-Distilled-GGUF-Q5_0",
+      "model": "ollama_chat/hf.co/autotrust/gpt-oss-120b-Fable-5-Distilled-GGUF:Q5_0",
+      "api_base": "http://ollama:11434"
+    }
+  ],
+  "ollama_container_ips": [
+    "172.18.0.4"
+  ],
+  "/api/tags": {
+    "qwen_matches": []
+  },
+  "/api/ps": {
+    "models": []
+  }
+}

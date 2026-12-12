@@ -1,0 +1,9 @@
+{
+  "host": "spock",
+  "machine": "x86_64",
+  "model": "synthetic-fixture",
+  "real_model": false,
+  "targets": "PROVISIONAL: 2 simultaneous jobs, 2 readers, burst 20; API p95 <2s; recovery <60s; snapshot RPO 0 committed transactions",
+  "status": "failed",
+  "seconds": 1.68
+}

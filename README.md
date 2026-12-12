@@ -1,3 +1,5 @@
+> Production-hardening candidate: begin with [release scorecard](docs/RELEASE_SCORECARD.md), [operator guide](docs/OPERATIONS.md), [user/reviewer guide](docs/USERS_AND_SECURITY.md), and [database/model guide](docs/DATABASES_AND_MODEL.md). The original quick start below describes the development baseline; current serving requires explicit migrations and account bootstrap. Production approval is separate.
+
 # OFC — Offline Report Composer
 
 Air-gapped report writing with **local LLMs**, **file uploads**, and **database** context/examples.

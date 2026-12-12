@@ -1,0 +1,25 @@
+{
+  "host": "spock",
+  "machine": "x86_64",
+  "model": "synthetic-fixture",
+  "real_model": false,
+  "targets": "PROVISIONAL: 2 simultaneous jobs, 2 readers, burst 20; API p95 <2s; recovery <60s; snapshot RPO 0 committed transactions",
+  "status": "failed",
+  "production_security_profile": true,
+  "snap_apparmor_stacking": false,
+  "backup_location": {
+    "data_root": "/home/tim/ofc-qualification-trials/ofc-qualification-t82tydzo",
+    "backup_root": "/home/tim/ofc-recovery-vault/ofc-vault-un1h6dyq",
+    "separate_filesystem": false
+  },
+  "invocation": [
+    "scripts/deployment_trial.py",
+    "--api-image",
+    "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+    "--ui-image",
+    "ofc-ui:e99ef658b89ec75b5f21875a87385216251925f5",
+    "--output",
+    "evidence/followup/strict-compose-failure.json"
+  ],
+  "seconds": 1.478
+}

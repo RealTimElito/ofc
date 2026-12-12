@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec "${OFC_PYTHON:-python3}" scripts/release_test.py "$@"

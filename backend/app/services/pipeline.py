@@ -369,9 +369,7 @@ def _norm_allowed_text(text: str) -> str:
     return " ".join(parts)
 
 
-def _soft_subphrase_keys(
-    key: str, *, min_words: int = 3, min_len: int = 18
-) -> list[str]:
+def _soft_subphrase_keys(key: str, *, min_words: int = 3, min_len: int = 18) -> list[str]:
     """Contiguous word n-grams from a claim — catch paraphrase soft-bleed."""
     words = [w for w in (key or "").split() if w]
     if not words:
@@ -407,11 +405,7 @@ def _supported_by_allowed(cand: str, allowed_cmp: str, *, min_ratio: float = 0.6
         label_toks = [t for t in label.split() if t not in _BLEED_STOPWORDS]
         if not label_toks or any(t in allowed_cmp for t in label_toks):
             return True
-    toks = [
-        w
-        for w in cand.split()
-        if w and w not in _BLEED_STOPWORDS
-    ]
+    toks = [w for w in cand.split() if w and w not in _BLEED_STOPWORDS]
     if len(toks) < 3:
         return cand in allowed_cmp
     hits = 0
@@ -437,9 +431,12 @@ def _example_claim_spans(examples: str, *, min_len: int = 20) -> list[str]:
         if raw.startswith("#") or raw.startswith("|") or raw.startswith("---"):
             continue
         # Drop heading-only leftovers
-        if raw.lower().startswith(
-            ("executive overview", "key results", "outlook", "summary", "key metrics")
-        ) and len(raw) < 40:
+        if (
+            raw.lower().startswith(
+                ("executive overview", "key results", "outlook", "summary", "key metrics")
+            )
+            and len(raw) < 40
+        ):
             continue
         key = _norm_claim_key(raw)
         if len(key) < min_len or key in seen:
@@ -749,9 +746,7 @@ def _value_aliases(value: str) -> list[str]:
 def _metric_name_tokens(name: str) -> list[str]:
     parts = re.split(r"[_\s/\-]+", (name or "").lower())
     return [
-        p
-        for p in parts
-        if len(p) > 1 and p not in _UNITISH_TOKENS and p not in _BLEED_STOPWORDS
+        p for p in parts if len(p) > 1 and p not in _UNITISH_TOKENS and p not in _BLEED_STOPWORDS
     ]
 
 
@@ -826,21 +821,13 @@ def extract_result_metrics(results_context: str) -> list[dict[str, str]]:
             if not name or not value or _NULLISH_NOTE.match(value):
                 i += 1
                 continue
-            unit = (
-                cells[unit_idx].strip()
-                if unit_idx is not None and unit_idx < len(cells)
-                else ""
-            )
+            unit = cells[unit_idx].strip() if unit_idx is not None and unit_idx < len(cells) else ""
             notes = (
-                cells[notes_idx].strip()
-                if notes_idx is not None and notes_idx < len(cells)
-                else ""
+                cells[notes_idx].strip() if notes_idx is not None and notes_idx < len(cells) else ""
             )
             if notes and _NULLISH_NOTE.match(notes):
                 notes = ""
-            metrics.append(
-                {"name": name, "value": value, "unit": unit, "notes": notes}
-            )
+            metrics.append({"name": name, "value": value, "unit": unit, "notes": notes})
             i += 1
         continue
     # Dedupe by normalized name+value.
@@ -874,9 +861,7 @@ def _metric_covered_in_text(body_cmp: str, metric: dict[str, str]) -> bool:
         if "mean" in body_cmp and "resolve" in body_cmp:
             return True
     if "sla" in tokens or "sla" in name:
-        if "sla" in body_cmp or (
-            "service" in body_cmp and "level" in body_cmp
-        ):
+        if "sla" in body_cmp or ("service" in body_cmp and "level" in body_cmp):
             return True
     if "ticket" in tokens and ("ticket" in body_cmp or "tickets" in body_cmp):
         return True
@@ -924,16 +909,12 @@ def _outlook_grounding_text(brief: str, results_context: str) -> str:
     return "\n".join(p for p in parts if p)
 
 
-def strip_ungrounded_outlook(
-    text: str, *, brief: str, results_context: str
-) -> str:
+def strip_ungrounded_outlook(text: str, *, brief: str, results_context: str) -> str:
     """Keep Outlook bullets only when grounded in Notes/brief; else drop Outlook."""
     raw = text or ""
     if not raw.strip():
         return raw
-    allowed_cmp = _norm_allowed_text(
-        _outlook_grounding_text(brief, results_context)
-    )
+    allowed_cmp = _norm_allowed_text(_outlook_grounding_text(brief, results_context))
     lines = raw.replace("\r\n", "\n").split("\n")
     kept: list[str] = []
     i = 0
@@ -1019,9 +1000,7 @@ def strip_orphan_result_notes(text: str) -> str:
     return out + ("\n" if raw.endswith("\n") else "")
 
 
-def missing_key_results_metrics(
-    body: str, results_context: str
-) -> list[dict[str, str]]:
+def missing_key_results_metrics(body: str, results_context: str) -> list[dict[str, str]]:
     """Results-table metrics not covered under Key results / Key metrics / Results."""
     raw = body or ""
     metrics = extract_result_metrics(results_context)
@@ -1031,16 +1010,12 @@ def missing_key_results_metrics(
     return [m for m in metrics if not _metric_covered_in_text(section_cmp, m)]
 
 
-def find_ungrounded_outlook_bullets(
-    text: str, *, brief: str, results_context: str
-) -> list[str]:
+def find_ungrounded_outlook_bullets(text: str, *, brief: str, results_context: str) -> list[str]:
     """Outlook bullet contents not grounded in Notes/brief."""
     raw = text or ""
     if not raw.strip():
         return []
-    allowed_cmp = _norm_allowed_text(
-        _outlook_grounding_text(brief, results_context)
-    )
+    allowed_cmp = _norm_allowed_text(_outlook_grounding_text(brief, results_context))
     lines = raw.replace("\r\n", "\n").split("\n")
     ungrounded: list[str] = []
     i = 0
@@ -1063,10 +1038,7 @@ def find_ungrounded_outlook_bullets(
             cand = _norm_claim_key(content)
             if not cand:
                 continue
-            if not (
-                allowed_cmp
-                and _supported_by_allowed(cand, allowed_cmp, min_ratio=0.55)
-            ):
+            if not (allowed_cmp and _supported_by_allowed(cand, allowed_cmp, min_ratio=0.55)):
                 ungrounded.append(content)
         i = j
     return ungrounded
@@ -1137,8 +1109,7 @@ def collect_deterministic_check_issues(
                 "category": "facts",
                 "code": "no_results",
                 "message": (
-                    "No results queries/files attached — metric coverage checks "
-                    "are skipped."
+                    "No results queries/files attached — metric coverage checks are skipped."
                 ),
             }
         )
@@ -1189,10 +1160,7 @@ def collect_deterministic_check_issues(
                 "severity": "warning",
                 "category": "facts",
                 "code": "example_bleed",
-                "message": (
-                    f"Possible example-bleed phrasing (not in brief/results): "
-                    f"“{snippet}”"
-                ),
+                "message": (f"Possible example-bleed phrasing (not in brief/results): “{snippet}”"),
             }
         )
 
@@ -1473,9 +1441,7 @@ def sanitize_generated_markdown(text: str) -> str:
             break
     lines = lines[start:]
     if not found_heading:
-        while lines and (
-            not lines[0].strip() or _is_meta_commentary(lines[0].strip())
-        ):
+        while lines and (not lines[0].strip() or _is_meta_commentary(lines[0].strip())):
             lines = lines[1:]
 
     first_h1: str | None = None
@@ -1513,12 +1479,25 @@ class ReportPipeline:
         project: ReportProject,
         *,
         cancel_check: Optional[Callable[[], bool]] = None,
+        pack: dict | None = None,
     ):
+        from app.security import cache_dir, validate_selections
+
+        validate_selections(db, project)
+        self.cache_dir = cache_dir(db)
         self.db = db
         self.project = project
         self._cancel_check = cancel_check or (lambda: False)
         self.client = self._make_client()
-        self.pack = build_context_pack(
+        import json
+
+        if pack is None and project.snapshot_json and project.snapshot_json != "{}":
+            from .evidence import check_snapshot_access
+
+            snapshot = json.loads(project.snapshot_json)
+            check_snapshot_access(db, snapshot)
+            pack = snapshot.get("pack")
+        self.pack = pack or build_context_pack(
             db,
             file_ids_json=project.file_ids_json,
             query_ids_json=project.query_ids_json,
@@ -1547,9 +1526,7 @@ class ReportPipeline:
         """LLM chat that aborts in-flight HTTP when cancel is requested."""
         try:
             if temperature is None:
-                return await self.client.chat(
-                    prompt, cancel_check=self._cancel_check
-                )
+                return await self.client.chat(prompt, cancel_check=self._cancel_check)
             return await self.client.chat(
                 prompt,
                 temperature=temperature,
@@ -1600,9 +1577,7 @@ class ReportPipeline:
         )
         cleaned = sanitize_generated_markdown(cleaned)
         cleaned = strip_orphan_result_notes(cleaned)
-        cleaned = ensure_key_results_cover_metrics(
-            cleaned, self.pack.get("results_context") or ""
-        )
+        cleaned = ensure_key_results_cover_metrics(cleaned, self.pack.get("results_context") or "")
         cleaned = strip_ungrounded_outlook(
             cleaned,
             brief=self.pack.get("brief") or "",
@@ -1648,7 +1623,7 @@ class ReportPipeline:
 
     def collect_check_issues(self) -> list[dict[str, str]]:
         """Deterministic validation of the current draft."""
-        return collect_deterministic_check_issues(
+        issues = collect_deterministic_check_issues(
             body=self.project.body_md or "",
             brief=self.pack.get("brief") or "",
             results_context=self.pack.get("results_context") or "",
@@ -1656,6 +1631,16 @@ class ReportPipeline:
             style_notes=getattr(self.project, "style_notes_md", None) or "",
             style_notes_stale=self._style_notes_stale(),
         )
+        import json
+
+        from .evidence import validate_claims
+
+        issues.extend(
+            validate_claims(
+                self.project.body_md or "", json.loads(self.project.snapshot_json or "{}")
+            )["issues"]
+        )
+        return issues
 
     async def run_check(self) -> dict:
         """Validate draft: deterministic checks always; LLM when reachable."""
@@ -1667,8 +1652,7 @@ class ReportPipeline:
         empty = any(i.get("code") == "empty_draft" for i in issues)
         if not empty:
             det_lines = [
-                f"- [{i.get('severity', 'info')}/{i.get('category', '?')}] "
-                f"{i.get('message', '')}"
+                f"- [{i.get('severity', 'info')}/{i.get('category', '?')}] {i.get('message', '')}"
                 for i in issues
             ] or ["- (none)"]
             prompt = CHECK_PROMPT.format(
@@ -1685,7 +1669,7 @@ class ReportPipeline:
             except GenerationCancelled:
                 raise
             except Exception as exc:  # noqa: BLE001
-                llm_error = str(exc)
+                llm_error = "Local model unavailable; deterministic checks completed"
                 self._log_run("check", "partial", f"llm_error={exc}")
 
         error_n = sum(1 for i in issues if i.get("severity") == "error")
@@ -1694,8 +1678,7 @@ class ReportPipeline:
         ok = error_n == 0 and warn_n == 0
 
         summary_parts: list[str] = [
-            f"**Deterministic:** {error_n} error(s), {warn_n} warning(s), "
-            f"{info_n} info."
+            f"**Deterministic:** {error_n} error(s), {warn_n} warning(s), {info_n} info."
         ]
         if llm_used and llm_md.strip():
             summary_parts.append("**LLM review:** completed.")
@@ -1718,8 +1701,7 @@ class ReportPipeline:
         self._log_run(
             "check",
             status,
-            f"errors={error_n} warnings={warn_n} llm={llm_used}; "
-            f"{summary_md[:1800]}",
+            f"errors={error_n} warnings={warn_n} llm={llm_used}; {summary_md[:1800]}",
         )
 
         return {
@@ -1740,7 +1722,7 @@ class ReportPipeline:
         if from_cache and cleaned.strip() != (notes or "").strip():
             settings = get_settings()
             settings.ensure_dirs()
-            save_style_notes(settings.style_cache_dir, key, cleaned)
+            save_style_notes(self.cache_dir, key, cleaned)
         source = "cache" if from_cache else "llm"
         self._log_run("style_notes", "ok", f"[{source}] {cleaned[:1900]}")
         return cleaned
@@ -1750,7 +1732,7 @@ class ReportPipeline:
             project_id=self.project.id,
             stage=stage,
             status=status,
-            log_text=log_text[:20_000],
+            log_text=f"stage={stage}; outcome={status}",
         )
         self.db.add(run)
         self.db.commit()
@@ -1779,7 +1761,7 @@ class ReportPipeline:
                 if cleaned.strip() != existing:
                     return self._apply_style_notes(cleaned, key, from_cache=True)
                 return existing
-            cached = load_style_notes(settings.style_cache_dir, key)
+            cached = load_style_notes(self.cache_dir, key)
             if cached:
                 return self._apply_style_notes(cached, key, from_cache=True)
 
@@ -1790,7 +1772,7 @@ class ReportPipeline:
         try:
             notes = await self._chat(prompt, stage="style_notes", temperature=0.2)
             cleaned = sanitize_style_notes(notes, self.pack["examples"])
-            save_style_notes(settings.style_cache_dir, key, cleaned)
+            save_style_notes(self.cache_dir, key, cleaned)
             result = self._apply_style_notes(cleaned, key, from_cache=False)
             # Standalone style_notes should not leave the sticky in-progress label.
             in_flight = {

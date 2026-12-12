@@ -1,0 +1,277 @@
+{
+  "ArtifactName": "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+  "Metadata": {
+    "Size": 309639680,
+    "OS": {
+      "Family": "debian",
+      "Name": "13.8"
+    },
+    "ImageID": "sha256:528b1b82477d646b7eb887ef4f126243097f5085adc9899871429186df9120d4",
+    "DiffIDs": [
+      "sha256:54ae9782e24f4abba5eebc5cc388f983b590abb011b69f20e0e592240bb7a698",
+      "sha256:dc8af65e94dc68431087c659ec8fe872bd0554ddbfd8c82fdab7ce035d778857",
+      "sha256:e1beed03d15a898c7106b87ab2c37ddd392bd1f69b08600b6c886b5b80bc1ae6",
+      "sha256:7283aa26293991a17d79b1cdb1da7786e3242b5caa67439cec6964ee545ff2b8",
+      "sha256:b902a376c1adf1b86c0c53c3566bd8a224193698b615212259c4395ed3ce389b",
+      "sha256:75b6c6d705a0d7d55cf50e70fd59cd2ba34e29f3a30944c77621c7af558b473d",
+      "sha256:d1e543147a487394f3abfd1e7f9e212d1db9f9cd33393fe03862da6859ca8d69",
+      "sha256:8f5a745804ec16f033c2b33c7580d9e73a6ca24a15bab0432bb46cdccdefaadb",
+      "sha256:62cc7cf3e7fe914cbb76df74a17c5971938be18a9302788c1586196e682b6e5a",
+      "sha256:f703496d561770e83937011029f0911767315683627ae675864927446a9a6431",
+      "sha256:46abb820126a254880c86b343f3d92e8f5a4d84745cc7957689877ac4ead58a1"
+    ],
+    "RepoTags": [
+      "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5"
+    ],
+    "Reference": "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+    "ImageConfig": {
+      "architecture": "amd64",
+      "created": "2026-12-09T21:18:39.856650881+01:00",
+      "history": [
+        {
+          "created": "2026-11-23T00:00:00Z",
+          "created_by": "# debian.sh --arch 'amd64' out/ 'trixie' '@1795392000'",
+          "comment": "debuerreotype 0.17"
+        },
+        {
+          "created": "2026-11-24T04:53:52Z",
+          "created_by": "ENV PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-11-24T04:53:52Z",
+          "created_by": "ENV LANG=C.UTF-8",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-11-24T04:53:52Z",
+          "created_by": "RUN /bin/sh -c set -eux; \tapt-get update; \tapt-get install -y --no-install-recommends \t\tca-certificates \t\tnetbase \t\ttzdata \t; \tapt-get dist-clean # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-11-24T04:53:52Z",
+          "created_by": "ENV GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-11-24T04:53:52Z",
+          "created_by": "ENV PYTHON_VERSION=3.12.16",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-11-24T04:53:52Z",
+          "created_by": "ENV PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-11-24T05:02:20Z",
+          "created_by": "RUN /bin/sh -c set -eux; \t\tsavedAptMark=\"$(apt-mark showmanual)\"; \tapt-get update; \tapt-get install -y --no-install-recommends \t\tdpkg-dev \t\tg++ \t\tgcc \t\tgnupg \t\tlibbluetooth-dev \t\tlibbz2-dev \t\tlibc6-dev \t\tlibdb-dev \t\tlibffi-dev \t\tlibgdbm-dev \t\tliblzma-dev \t\tlibncursesw5-dev \t\tlibreadline-dev \t\tlibsqlite3-dev \t\tlibssl-dev \t\tmake \t\ttk-dev \t\tuuid-dev \t\twget \t\txz-utils \t\tzlib1g-dev \t; \t\twget -O python.tar.xz \"https://www.python.org/ftp/python/${PYTHON_VERSION%%[a-z]*}/Python-$PYTHON_VERSION.tar.xz\"; \techo \"$PYTHON_SHA256 *python.tar.xz\" | sha256sum -c -; \twget -O python.tar.xz.asc \"https://www.python.org/ftp/python/${PYTHON_VERSION%%[a-z]*}/Python-$PYTHON_VERSION.tar.xz.asc\"; \tGNUPGHOME=\"$(mktemp -d)\"; export GNUPGHOME; \tgpg --batch --keyserver hkps://keys.openpgp.org --recv-keys \"$GPG_KEY\"; \tgpg --batch --verify python.tar.xz.asc python.tar.xz; \tgpgconf --kill all; \trm -rf \"$GNUPGHOME\" python.tar.xz.asc; \tmkdir -p /usr/src/python; \ttar --extract --directory /usr/src/python --strip-components=1 --file python.tar.xz; \trm python.tar.xz; \t\tcd /usr/src/python; \tgnuArch=\"$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)\"; \t./configure \t\t--build=\"$gnuArch\" \t\t--enable-loadable-sqlite-extensions \t\t--enable-optimizations \t\t--enable-option-checking=fatal \t\t--enable-shared \t\t$(test \"${gnuArch%%-*}\" != 'riscv64' && echo '--with-lto') \t\t--with-ensurepip \t; \tnproc=\"$(nproc)\"; \tEXTRA_CFLAGS=\"$(dpkg-buildflags --get CFLAGS)\"; \tLDFLAGS=\"$(dpkg-buildflags --get LDFLAGS)\"; \tLDFLAGS=\"${LDFLAGS:-} -Wl,--strip-all\"; \tarch=\"$(dpkg --print-architecture)\"; arch=\"${arch##*-}\"; \tcase \"$arch\" in \t\tamd64|arm64) \t\t\tEXTRA_CFLAGS=\"${EXTRA_CFLAGS:-} -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer\"; \t\t\t;; \t\ti386) \t\t\t;; \t\t*) \t\t\tEXTRA_CFLAGS=\"${EXTRA_CFLAGS:-} -fno-omit-frame-pointer\"; \t\t\t;; \tesac; \tmake -j \"$nproc\" \t\t\"EXTRA_CFLAGS=${EXTRA_CFLAGS:-}\" \t\t\"LDFLAGS=${LDFLAGS:-}\" \t; \trm python; \tmake -j \"$nproc\" \t\t\"EXTRA_CFLAGS=${EXTRA_CFLAGS:-}\" \t\t\"LDFLAGS=${LDFLAGS:-} -Wl,-rpath='\\$\\$ORIGIN/../lib'\" \t\tpython \t; \tmake install; \t\tcd /; \trm -rf /usr/src/python; \t\tfind /usr/local -depth \t\t\\( \t\t\t\\( -type d -a \\( -name test -o -name tests -o -name idle_test \\) \\) \t\t\t-o \\( -type f -a \\( -name '*.pyc' -o -name '*.pyo' -o -name 'libpython*.a' \\) \\) \t\t\\) -exec rm -rf '{}' + \t; \t\tldconfig; \t\tapt-mark auto '.*' > /dev/null; \tapt-mark manual $savedAptMark; \tfind /usr/local -type f -executable -not \\( -name '*tkinter*' \\) -exec ldd '{}' ';' \t\t| awk '/=>/ { so = $(NF-1); if (index(so, \"/usr/local/\") == 1) { next }; gsub(\"^/(usr/)?\", \"\", so); printf \"*%s\\n\", so }' \t\t| sort -u \t\t| xargs -rt dpkg-query --search \t\t| awk 'sub(\":$\", \"\", $1) { print $1 }' \t\t| sort -u \t\t| xargs -r apt-mark manual \t; \tapt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \tapt-get dist-clean; \t\texport PYTHONDONTWRITEBYTECODE=1; \tpython3 --version; \tpip3 --version # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-11-24T05:02:20Z",
+          "created_by": "RUN /bin/sh -c set -eux; \tfor src in idle3 pip3 pydoc3 python3 python3-config; do \t\tdst=\"$(echo \"$src\" | tr -d 3)\"; \t\t[ -s \"/usr/local/bin/$src\" ]; \t\t[ ! -e \"/usr/local/bin/$dst\" ]; \t\tln -svT \"$src\" \"/usr/local/bin/$dst\"; \tdone # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-11-24T05:02:20Z",
+          "created_by": "CMD [\"python3\"]",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-09T20:18:30Z",
+          "created_by": "ARG OFC_COMMIT=e99ef658b89ec75b5f21875a87385216251925f5",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-09T20:18:30Z",
+          "created_by": "ENV OFC_COMMIT=e99ef658b89ec75b5f21875a87385216251925f5",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-09T20:18:30Z",
+          "created_by": "LABEL org.opencontainers.image.revision=e99ef658b89ec75b5f21875a87385216251925f5",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-09T20:18:30Z",
+          "created_by": "RUN |1 OFC_COMMIT=e99ef658b89ec75b5f21875a87385216251925f5 /bin/sh -c apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-09T20:18:30Z",
+          "created_by": "WORKDIR /app",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-09T20:18:30Z",
+          "created_by": "COPY backend/requirements.txt ./requirements.txt # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "RUN |1 OFC_COMMIT=e99ef658b89ec75b5f21875a87385216251925f5 /bin/sh -c pip install --no-cache-dir --require-hashes -r requirements.txt     && useradd --uid 10001 --create-home --shell /usr/sbin/nologin ofc     && mkdir /data && chown 10001:10001 /data # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "COPY backend/app ./app # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "COPY backend/alembic.ini ./alembic.ini # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "COPY backend/migrations ./migrations # buildkit",
+          "comment": "buildkit.dockerfile.v0"
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "ENV OFC_DATA_DIR=/data PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "USER 10001:10001",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "EXPOSE [8000/tcp]",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "HEALTHCHECK {Test:[CMD-SHELL python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready',timeout=3)\"] Interval:30s Timeout:5s StartPeriod:0s StartInterval:0s Retries:0}",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        },
+        {
+          "created": "2026-12-09T20:18:39Z",
+          "created_by": "CMD [\"uvicorn\" \"app.main:app\" \"--host\" \"0.0.0.0\" \"--port\" \"8000\" \"--no-access-log\" \"--limit-concurrency\" \"32\"]",
+          "comment": "buildkit.dockerfile.v0",
+          "empty_layer": true
+        }
+      ],
+      "os": "linux",
+      "rootfs": {
+        "type": "layers",
+        "diff_ids": [
+          "sha256:54ae9782e24f4abba5eebc5cc388f983b590abb011b69f20e0e592240bb7a698",
+          "sha256:dc8af65e94dc68431087c659ec8fe872bd0554ddbfd8c82fdab7ce035d778857",
+          "sha256:e1beed03d15a898c7106b87ab2c37ddd392bd1f69b08600b6c886b5b80bc1ae6",
+          "sha256:7283aa26293991a17d79b1cdb1da7786e3242b5caa67439cec6964ee545ff2b8",
+          "sha256:b902a376c1adf1b86c0c53c3566bd8a224193698b615212259c4395ed3ce389b",
+          "sha256:75b6c6d705a0d7d55cf50e70fd59cd2ba34e29f3a30944c77621c7af558b473d",
+          "sha256:d1e543147a487394f3abfd1e7f9e212d1db9f9cd33393fe03862da6859ca8d69",
+          "sha256:8f5a745804ec16f033c2b33c7580d9e73a6ca24a15bab0432bb46cdccdefaadb",
+          "sha256:62cc7cf3e7fe914cbb76df74a17c5971938be18a9302788c1586196e682b6e5a",
+          "sha256:f703496d561770e83937011029f0911767315683627ae675864927446a9a6431",
+          "sha256:46abb820126a254880c86b343f3d92e8f5a4d84745cc7957689877ac4ead58a1"
+        ]
+      },
+      "config": {
+        "Cmd": [
+          "uvicorn",
+          "app.main:app",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8000",
+          "--no-access-log",
+          "--limit-concurrency",
+          "32"
+        ],
+        "Healthcheck": {
+          "Test": [
+            "CMD-SHELL",
+            "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready',timeout=3)\""
+          ],
+          "Interval": 30000000000,
+          "Timeout": 5000000000
+        },
+        "Env": [
+          "PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "LANG=C.UTF-8",
+          "GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305",
+          "PYTHON_VERSION=3.12.16",
+          "PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c",
+          "OFC_COMMIT=e99ef658b89ec75b5f21875a87385216251925f5",
+          "OFC_DATA_DIR=/data",
+          "PYTHONUNBUFFERED=1",
+          "PYTHONDONTWRITEBYTECODE=1"
+        ],
+        "Labels": {
+          "org.opencontainers.image.revision": "e99ef658b89ec75b5f21875a87385216251925f5"
+        },
+        "User": "10001:10001",
+        "WorkingDir": "/app",
+        "ExposedPorts": {
+          "8000/tcp": {}
+        },
+        "ArgsEscaped": true
+      }
+    },
+    "Layers": [
+      {
+        "Size": 81254400,
+        "DiffID": "sha256:54ae9782e24f4abba5eebc5cc388f983b590abb011b69f20e0e592240bb7a698"
+      },
+      {
+        "Size": 4119040,
+        "DiffID": "sha256:dc8af65e94dc68431087c659ec8fe872bd0554ddbfd8c82fdab7ce035d778857"
+      },
+      {
+        "Size": 38154752,
+        "DiffID": "sha256:e1beed03d15a898c7106b87ab2c37ddd392bd1f69b08600b6c886b5b80bc1ae6"
+      },
+      {
+        "Size": 5120,
+        "DiffID": "sha256:7283aa26293991a17d79b1cdb1da7786e3242b5caa67439cec6964ee545ff2b8"
+      },
+      {
+        "Size": 29722624,
+        "DiffID": "sha256:b902a376c1adf1b86c0c53c3566bd8a224193698b615212259c4395ed3ce389b"
+      },
+      {
+        "Size": 1536,
+        "DiffID": "sha256:75b6c6d705a0d7d55cf50e70fd59cd2ba34e29f3a30944c77621c7af558b473d"
+      },
+      {
+        "Size": 129024,
+        "DiffID": "sha256:d1e543147a487394f3abfd1e7f9e212d1db9f9cd33393fe03862da6859ca8d69"
+      },
+      {
+        "Size": 155904512,
+        "DiffID": "sha256:8f5a745804ec16f033c2b33c7580d9e73a6ca24a15bab0432bb46cdccdefaadb"
+      },
+      {
+        "Size": 317440,
+        "DiffID": "sha256:62cc7cf3e7fe914cbb76df74a17c5971938be18a9302788c1586196e682b6e5a"
+      },
+      {
+        "Size": 2560,
+        "DiffID": "sha256:f703496d561770e83937011029f0911767315683627ae675864927446a9a6431"
+      },
+      {
+        "Size": 28672,
+        "DiffID": "sha256:46abb820126a254880c86b343f3d92e8f5a4d84745cc7957689877ac4ead58a1"
+      }
+    ]
+  }
+}

@@ -1,0 +1,376 @@
+{
+  "legacy": {
+    "db_connections": {
+      "id": "INTEGER",
+      "name": "VARCHAR(120)",
+      "dialect": "VARCHAR(32)",
+      "dsn_enc": "TEXT",
+      "notes": "TEXT",
+      "created_at": "DATETIME"
+    },
+    "llm_profiles": {
+      "id": "INTEGER",
+      "name": "VARCHAR(120)",
+      "base_url": "VARCHAR(512)",
+      "api_key_enc": "TEXT",
+      "model": "VARCHAR(256)",
+      "temperature": "FLOAT",
+      "max_tokens": "INTEGER",
+      "system_prompt": "TEXT",
+      "is_default": "BOOLEAN",
+      "created_at": "DATETIME"
+    },
+    "uploaded_files": {
+      "id": "INTEGER",
+      "original_name": "VARCHAR(512)",
+      "stored_path": "VARCHAR(1024)",
+      "mime_type": "VARCHAR(128)",
+      "size_bytes": "INTEGER",
+      "role": "VARCHAR(32)",
+      "created_at": "DATETIME"
+    },
+    "report_projects": {
+      "id": "INTEGER",
+      "title": "VARCHAR(256)",
+      "brief": "TEXT",
+      "file_ids_json": "TEXT",
+      "query_ids_json": "TEXT",
+      "document_ids_json": "TEXT",
+      "example_file_ids_json": "TEXT",
+      "use_all_examples": "BOOLEAN",
+      "llm_profile_id": "INTEGER",
+      "status": "VARCHAR(32)",
+      "style_notes_md": "TEXT",
+      "style_notes_key": "VARCHAR(64)",
+      "outline_md": "TEXT",
+      "body_md": "TEXT",
+      "critique_md": "TEXT",
+      "theme_json": "TEXT",
+      "created_at": "DATETIME",
+      "updated_at": "DATETIME"
+    },
+    "saved_queries": {
+      "id": "INTEGER",
+      "connection_id": "INTEGER",
+      "name": "VARCHAR(120)",
+      "purpose": "VARCHAR(32)",
+      "sql_text": "TEXT",
+      "example_body_column": "VARCHAR(120)",
+      "created_at": "DATETIME"
+    },
+    "documents": {
+      "id": "INTEGER",
+      "title": "VARCHAR(256)",
+      "filename": "VARCHAR(512)",
+      "format": "VARCHAR(32)",
+      "body_md": "TEXT",
+      "stored_docx_path": "VARCHAR(1024)",
+      "source_report_id": "INTEGER",
+      "role": "VARCHAR(32)",
+      "created_at": "DATETIME",
+      "updated_at": "DATETIME"
+    },
+    "pipeline_runs": {
+      "id": "INTEGER",
+      "project_id": "INTEGER",
+      "stage": "VARCHAR(64)",
+      "status": "VARCHAR(32)",
+      "log_text": "TEXT",
+      "created_at": "DATETIME"
+    }
+  },
+  "tables": [
+    {
+      "name": "login_throttle",
+      "sql": "\nCREATE TABLE login_throttle (\n\t\"key\" VARCHAR(64) NOT NULL, \n\tfailures INTEGER NOT NULL, \n\tuntil FLOAT NOT NULL, \n\tPRIMARY KEY (\"key\")\n)\n\n",
+      "indexes": [],
+      "columns": {
+        "key": "VARCHAR(64)",
+        "failures": "INTEGER",
+        "until": "FLOAT"
+      }
+    },
+    {
+      "name": "migration_issues",
+      "sql": "\nCREATE TABLE migration_issues (\n\tid INTEGER NOT NULL, \n\tobject_ref VARCHAR(128) NOT NULL, \n\treason VARCHAR(128) NOT NULL, \n\tresolved BOOLEAN NOT NULL, \n\tPRIMARY KEY (id)\n)\n\n",
+      "indexes": [],
+      "columns": {
+        "id": "INTEGER",
+        "object_ref": "VARCHAR(128)",
+        "reason": "VARCHAR(128)",
+        "resolved": "BOOLEAN"
+      }
+    },
+    {
+      "name": "projects",
+      "sql": "\nCREATE TABLE projects (\n\tid INTEGER NOT NULL, \n\tname VARCHAR(120) NOT NULL, \n\tholding BOOLEAN NOT NULL, \n\tPRIMARY KEY (id)\n)\n\n",
+      "indexes": [],
+      "columns": {
+        "id": "INTEGER",
+        "name": "VARCHAR(120)",
+        "holding": "BOOLEAN"
+      }
+    },
+    {
+      "name": "users",
+      "sql": "\nCREATE TABLE users (\n\tid INTEGER NOT NULL, \n\tusername VARCHAR(120) NOT NULL, \n\tpassword_hash TEXT NOT NULL, \n\tadmin BOOLEAN NOT NULL, \n\tdisabled BOOLEAN NOT NULL, \n\tPRIMARY KEY (id)\n)\n\n",
+      "indexes": [],
+      "columns": {
+        "id": "INTEGER",
+        "username": "VARCHAR(120)",
+        "password_hash": "TEXT",
+        "admin": "BOOLEAN",
+        "disabled": "BOOLEAN"
+      }
+    },
+    {
+      "name": "audit_events",
+      "sql": "\nCREATE TABLE audit_events (\n\tid INTEGER NOT NULL, \n\tactor INTEGER, \n\tproject_id INTEGER, \n\taction VARCHAR(128) NOT NULL, \n\tobject_ref VARCHAR(128) NOT NULL, \n\tdecision VARCHAR(32) NOT NULL, \n\tcorrelation_id VARCHAR(64) NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(actor) REFERENCES users (id), \n\tFOREIGN KEY(project_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [],
+      "columns": {
+        "id": "INTEGER",
+        "actor": "INTEGER",
+        "project_id": "INTEGER",
+        "action": "VARCHAR(128)",
+        "object_ref": "VARCHAR(128)",
+        "decision": "VARCHAR(32)",
+        "correlation_id": "VARCHAR(64)",
+        "created_at": "DATETIME"
+      }
+    },
+    {
+      "name": "browser_sessions",
+      "sql": "\nCREATE TABLE browser_sessions (\n\ttoken_hash VARCHAR(64) NOT NULL, \n\tuser_id INTEGER NOT NULL, \n\tproject_id INTEGER, \n\tcsrf_hash VARCHAR(64) NOT NULL, \n\texpires FLOAT NOT NULL, \n\tPRIMARY KEY (token_hash), \n\tFOREIGN KEY(user_id) REFERENCES users (id), \n\tFOREIGN KEY(project_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [],
+      "columns": {
+        "token_hash": "VARCHAR(64)",
+        "user_id": "INTEGER",
+        "project_id": "INTEGER",
+        "csrf_hash": "VARCHAR(64)",
+        "expires": "FLOAT"
+      }
+    },
+    {
+      "name": "db_connections",
+      "sql": "\nCREATE TABLE db_connections (\n\tid INTEGER NOT NULL, \n\tname VARCHAR(120) NOT NULL, \n\tdialect VARCHAR(32) NOT NULL, \n\tdsn_enc TEXT NOT NULL, \n\tnotes TEXT, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_db_connections_workspace_id ON db_connections (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "name": "VARCHAR(120)",
+        "dialect": "VARCHAR(32)",
+        "dsn_enc": "TEXT",
+        "notes": "TEXT",
+        "created_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "llm_profiles",
+      "sql": "\nCREATE TABLE llm_profiles (\n\tid INTEGER NOT NULL, \n\tname VARCHAR(120) NOT NULL, \n\tbase_url VARCHAR(512) NOT NULL, \n\tapi_key_enc TEXT NOT NULL, \n\tmodel VARCHAR(256) NOT NULL, \n\ttemperature FLOAT NOT NULL, \n\tmax_tokens INTEGER NOT NULL, \n\tsystem_prompt TEXT, \n\tis_default BOOLEAN NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_llm_profiles_workspace_id ON llm_profiles (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "name": "VARCHAR(120)",
+        "base_url": "VARCHAR(512)",
+        "api_key_enc": "TEXT",
+        "model": "VARCHAR(256)",
+        "temperature": "FLOAT",
+        "max_tokens": "INTEGER",
+        "system_prompt": "TEXT",
+        "is_default": "BOOLEAN",
+        "created_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "memberships",
+      "sql": "\nCREATE TABLE memberships (\n\tid INTEGER NOT NULL, \n\tuser_id INTEGER NOT NULL, \n\tproject_id INTEGER NOT NULL, \n\trole VARCHAR(20) NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (user_id, project_id), \n\tFOREIGN KEY(user_id) REFERENCES users (id), \n\tFOREIGN KEY(project_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [],
+      "columns": {
+        "id": "INTEGER",
+        "user_id": "INTEGER",
+        "project_id": "INTEGER",
+        "role": "VARCHAR(20)"
+      }
+    },
+    {
+      "name": "source_shares",
+      "sql": "\nCREATE TABLE source_shares (\n\tid INTEGER NOT NULL, \n\tkind VARCHAR(40) NOT NULL, \n\tobject_id INTEGER NOT NULL, \n\tproject_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (kind, object_id, project_id), \n\tFOREIGN KEY(project_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [],
+      "columns": {
+        "id": "INTEGER",
+        "kind": "VARCHAR(40)",
+        "object_id": "INTEGER",
+        "project_id": "INTEGER"
+      }
+    },
+    {
+      "name": "uploaded_files",
+      "sql": "\nCREATE TABLE uploaded_files (\n\tid INTEGER NOT NULL, \n\toriginal_name VARCHAR(512) NOT NULL, \n\tstored_path VARCHAR(1024) NOT NULL, \n\tmime_type VARCHAR(128), \n\tsize_bytes INTEGER NOT NULL, \n\trole VARCHAR(32) NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_uploaded_files_workspace_id ON uploaded_files (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "original_name": "VARCHAR(512)",
+        "stored_path": "VARCHAR(1024)",
+        "mime_type": "VARCHAR(128)",
+        "size_bytes": "INTEGER",
+        "role": "VARCHAR(32)",
+        "created_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "report_projects",
+      "sql": "\nCREATE TABLE report_projects (\n\tid INTEGER NOT NULL, \n\towner_id INTEGER, \n\tversion INTEGER NOT NULL, \n\teditorial_status VARCHAR(20) NOT NULL, \n\tcurrent_revision_id INTEGER, \n\tsnapshot_json TEXT NOT NULL, \n\ttitle VARCHAR(256) NOT NULL, \n\tbrief TEXT NOT NULL, \n\tfile_ids_json TEXT NOT NULL, \n\tquery_ids_json TEXT NOT NULL, \n\tdocument_ids_json TEXT NOT NULL, \n\texample_file_ids_json TEXT NOT NULL, \n\tuse_all_examples BOOLEAN NOT NULL, \n\tllm_profile_id INTEGER, \n\tstatus VARCHAR(32) NOT NULL, \n\tstyle_notes_md TEXT NOT NULL, \n\tstyle_notes_key VARCHAR(64) NOT NULL, \n\toutline_md TEXT NOT NULL, \n\tbody_md TEXT NOT NULL, \n\tcritique_md TEXT NOT NULL, \n\ttheme_json TEXT NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tupdated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(owner_id) REFERENCES users (id), \n\tFOREIGN KEY(current_revision_id) REFERENCES report_revisions (id), \n\tFOREIGN KEY(llm_profile_id) REFERENCES llm_profiles (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_report_projects_workspace_id ON report_projects (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "owner_id": "INTEGER",
+        "version": "INTEGER",
+        "editorial_status": "VARCHAR(20)",
+        "current_revision_id": "INTEGER",
+        "snapshot_json": "TEXT",
+        "title": "VARCHAR(256)",
+        "brief": "TEXT",
+        "file_ids_json": "TEXT",
+        "query_ids_json": "TEXT",
+        "document_ids_json": "TEXT",
+        "example_file_ids_json": "TEXT",
+        "use_all_examples": "BOOLEAN",
+        "llm_profile_id": "INTEGER",
+        "status": "VARCHAR(32)",
+        "style_notes_md": "TEXT",
+        "style_notes_key": "VARCHAR(64)",
+        "outline_md": "TEXT",
+        "body_md": "TEXT",
+        "critique_md": "TEXT",
+        "theme_json": "TEXT",
+        "created_at": "DATETIME",
+        "updated_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "saved_queries",
+      "sql": "\nCREATE TABLE saved_queries (\n\tid INTEGER NOT NULL, \n\tconnection_id INTEGER NOT NULL, \n\tname VARCHAR(120) NOT NULL, \n\tpurpose VARCHAR(32) NOT NULL, \n\tsql_text TEXT NOT NULL, \n\texample_body_column VARCHAR(120), \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(connection_id) REFERENCES db_connections (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_saved_queries_workspace_id ON saved_queries (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "connection_id": "INTEGER",
+        "name": "VARCHAR(120)",
+        "purpose": "VARCHAR(32)",
+        "sql_text": "TEXT",
+        "example_body_column": "VARCHAR(120)",
+        "created_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "documents",
+      "sql": "\nCREATE TABLE documents (\n\tid INTEGER NOT NULL, \n\ttitle VARCHAR(256) NOT NULL, \n\tfilename VARCHAR(512) NOT NULL, \n\tformat VARCHAR(32) NOT NULL, \n\tbody_md TEXT NOT NULL, \n\tstored_docx_path VARCHAR(1024) NOT NULL, \n\tsource_revision_id INTEGER, \n\tsource_report_id INTEGER, \n\trole VARCHAR(32) NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tupdated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (source_revision_id), \n\tFOREIGN KEY(source_revision_id) REFERENCES report_revisions (id), \n\tFOREIGN KEY(source_report_id) REFERENCES report_projects (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_documents_workspace_id ON documents (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "title": "VARCHAR(256)",
+        "filename": "VARCHAR(512)",
+        "format": "VARCHAR(32)",
+        "body_md": "TEXT",
+        "stored_docx_path": "VARCHAR(1024)",
+        "source_revision_id": "INTEGER",
+        "source_report_id": "INTEGER",
+        "role": "VARCHAR(32)",
+        "created_at": "DATETIME",
+        "updated_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "generation_jobs",
+      "sql": "\nCREATE TABLE generation_jobs (\n\tid VARCHAR(36) NOT NULL, \n\treport_id INTEGER NOT NULL, \n\tactor_id INTEGER NOT NULL, \n\trequested_version INTEGER NOT NULL, \n\trequested_stage VARCHAR(32) NOT NULL, \n\tstage VARCHAR(32) NOT NULL, \n\tattempt INTEGER NOT NULL, \n\towner VARCHAR(36) NOT NULL, \n\tlease_until FLOAT NOT NULL, \n\tcancel BOOLEAN NOT NULL, \n\tstatus VARCHAR(20) NOT NULL, \n\toutcome VARCHAR(80) NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(report_id) REFERENCES report_projects (id), \n\tFOREIGN KEY(actor_id) REFERENCES users (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_generation_jobs_workspace_id ON generation_jobs (workspace_id)",
+        "CREATE UNIQUE INDEX one_active_job_per_report ON generation_jobs (report_id) WHERE status = 'running'"
+      ],
+      "columns": {
+        "id": "VARCHAR(36)",
+        "report_id": "INTEGER",
+        "actor_id": "INTEGER",
+        "requested_version": "INTEGER",
+        "requested_stage": "VARCHAR(32)",
+        "stage": "VARCHAR(32)",
+        "attempt": "INTEGER",
+        "owner": "VARCHAR(36)",
+        "lease_until": "FLOAT",
+        "cancel": "BOOLEAN",
+        "status": "VARCHAR(20)",
+        "outcome": "VARCHAR(80)",
+        "created_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "pipeline_runs",
+      "sql": "\nCREATE TABLE pipeline_runs (\n\tid INTEGER NOT NULL, \n\tproject_id INTEGER NOT NULL, \n\tstage VARCHAR(64) NOT NULL, \n\tstatus VARCHAR(32) NOT NULL, \n\tlog_text TEXT NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(project_id) REFERENCES report_projects (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_pipeline_runs_workspace_id ON pipeline_runs (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "project_id": "INTEGER",
+        "stage": "VARCHAR(64)",
+        "status": "VARCHAR(32)",
+        "log_text": "TEXT",
+        "created_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "report_revisions",
+      "sql": "\nCREATE TABLE report_revisions (\n\tid INTEGER NOT NULL, \n\treport_id INTEGER NOT NULL, \n\tnumber INTEGER NOT NULL, \n\tauthor_id INTEGER, \n\ttitle TEXT NOT NULL, \n\tbody_md TEXT NOT NULL, \n\ttheme_json TEXT NOT NULL, \n\tsnapshot_json TEXT NOT NULL, \n\tconfig_json TEXT NOT NULL, \n\tdigest VARCHAR(64) NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (report_id, number), \n\tFOREIGN KEY(report_id) REFERENCES report_projects (id), \n\tFOREIGN KEY(author_id) REFERENCES users (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_report_revisions_workspace_id ON report_revisions (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "report_id": "INTEGER",
+        "number": "INTEGER",
+        "author_id": "INTEGER",
+        "title": "TEXT",
+        "body_md": "TEXT",
+        "theme_json": "TEXT",
+        "snapshot_json": "TEXT",
+        "config_json": "TEXT",
+        "digest": "VARCHAR(64)",
+        "created_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    },
+    {
+      "name": "approvals",
+      "sql": "\nCREATE TABLE approvals (\n\tid INTEGER NOT NULL, \n\trevision_id INTEGER NOT NULL, \n\treviewer_id INTEGER NOT NULL, \n\tresolution TEXT NOT NULL, \n\tcreated_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, \n\tworkspace_id INTEGER NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (revision_id), \n\tFOREIGN KEY(revision_id) REFERENCES report_revisions (id), \n\tFOREIGN KEY(reviewer_id) REFERENCES users (id), \n\tFOREIGN KEY(workspace_id) REFERENCES projects (id)\n)\n\n",
+      "indexes": [
+        "CREATE INDEX ix_approvals_workspace_id ON approvals (workspace_id)"
+      ],
+      "columns": {
+        "id": "INTEGER",
+        "revision_id": "INTEGER",
+        "reviewer_id": "INTEGER",
+        "resolution": "TEXT",
+        "created_at": "DATETIME",
+        "workspace_id": "INTEGER"
+      }
+    }
+  ]
+}

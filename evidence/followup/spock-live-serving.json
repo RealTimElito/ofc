@@ -1,0 +1,84 @@
+[
+  {
+    "name": "spockify-litellm-1",
+    "image": "ghcr.io/berriai/litellm:main-v1.79.3-stable",
+    "ports": {
+      "4000/tcp": [
+        {
+          "HostIp": "",
+          "HostPort": "4000"
+        }
+      ]
+    },
+    "env": {},
+    "mounts": [
+      {
+        "source": "/home/tim/agentHub/docker/litellm.yaml",
+        "target": "/app/config.yaml"
+      }
+    ],
+    "compose_config": "/home/tim/agentHub/docker-compose.yml"
+  },
+  {
+    "name": "spockify-router-1",
+    "image": "spockify-router:local",
+    "ports": {
+      "4100/tcp": [
+        {
+          "HostIp": "",
+          "HostPort": "4100"
+        }
+      ]
+    },
+    "env": {},
+    "mounts": [
+      {
+        "source": "/home/tim/agentHub/config/orchestrator-prompt.md",
+        "target": "/config/orchestrator-prompt.md"
+      },
+      {
+        "source": "/home/tim/agentHub/docker/routing-rules.json",
+        "target": "/config/routing-rules.json"
+      }
+    ],
+    "compose_config": "/home/tim/agentHub/docker-compose.yml"
+  },
+  {
+    "name": "spockify-ollama-1",
+    "image": "docker.io/ollama/ollama:latest",
+    "ports": {},
+    "env": {
+      "OLLAMA_HOST": "0.0.0.0:11434"
+    },
+    "mounts": [
+      {
+        "source": "/home/tim/agentHub/data/spockify/ollama",
+        "target": "/root/.ollama"
+      }
+    ],
+    "compose_config": "/home/tim/agentHub/docker-compose.yml"
+  },
+  {
+    "name": "spockify-openwebui-1",
+    "image": "spockify-openwebui:local",
+    "ports": {
+      "8080/tcp": [
+        {
+          "HostIp": "",
+          "HostPort": "3080"
+        }
+      ]
+    },
+    "env": {
+      "OPENAI_API_BASE_URL": "http://litellm:4000/v1",
+      "OLLAMA_BASE_URL": "/ollama"
+    },
+    "mounts": [
+      {
+        "source": "/home/tim/agentHub/data/spockify/openwebui",
+        "target": "/app/backend/data"
+      }
+    ],
+    "compose_config": "/home/tim/agentHub/docker-compose.yml"
+  }
+]

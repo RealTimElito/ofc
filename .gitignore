@@ -24,3 +24,17 @@ frontend/dist/
 backend/static/
 *.sqlite3
 .DS_Store
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm
+.coverage
+playwright-report/
+test-results/
+release/
+secrets/
+production.env
+*.ofcb
+*.key
+*.pem

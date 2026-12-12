@@ -1,0 +1,16 @@
+{
+  "mode": "synthetic in-process LLM stub",
+  "flow": "file + SQLite -> context -> full generation -> check -> MD/HTML/DOCX",
+  "model_requests": 5,
+  "check_ok": true,
+  "exports": {
+    "md": 200,
+    "html": 200,
+    "docx": 200
+  },
+  "anonymous_reports_status": 200,
+  "unapproved_export_status": 200,
+  "html_script_retained": true,
+  "remote_image_retained": true,
+  "data": "disposable temporary directory"
+}

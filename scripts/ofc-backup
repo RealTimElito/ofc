@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+: "${OFC_BACKUP_DIR:?}" "${OFC_BACKUP_KEY_FILE:?}"
+backup_stamp=$(date +%Y%m%dT%H%M%S%z)
+python -m app.operations backup "$OFC_BACKUP_DIR/ofc-$backup_stamp.ofcb" --key-file "$OFC_BACKUP_KEY_FILE"
+# Retention is opt-in and applies only to encrypted OFC backup files.
+if [[ ${OFC_BACKUP_RETENTION_DAYS:-0} -gt 0 ]]; then
+  find "$OFC_BACKUP_DIR" -maxdepth 1 -type f -name 'ofc-*.ofcb' -mtime "+$OFC_BACKUP_RETENTION_DAYS" -delete
+fi

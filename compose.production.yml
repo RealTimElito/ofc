@@ -1,0 +1,70 @@
+name: ofc
+x-api: &api
+  image: ${OFC_API_IMAGE:?Set the qualified API image digest or offline tag}
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=256m,mode=1777"]
+  env_file: ["${OFC_ENV_FILE:-./production.env}"]
+  environment:
+    OFC_ENVIRONMENT: production
+    OFC_DATA_DIR: /data
+    OFC_SECRET_KEY_FILE: /run/secrets/ofc-key
+    OFC_COOKIE_SECURE: "true"
+  volumes:
+    - ${OFC_STORAGE:?Set persistent OFC storage}:/data
+    - ${OFC_DATABASE_STORAGE:?Set qualified durable database storage}:/data/db
+    - ${OFC_KEY_FILE:?Set protected encryption key file}:/run/secrets/ofc-key:ro
+    - ${OFC_SOURCE_ROOT:?Set approved read-only source directory}:/sources:ro
+  cpus: 2
+  mem_limit: 1g
+  pids_limit: 128
+  networks: [private]
+services:
+  migrate:
+    <<: *api
+    profiles: [maintenance]
+    command: [python, -m, app.manage, migrate]
+    restart: "no"
+  api:
+    <<: *api
+    restart: unless-stopped
+    stop_grace_period: 35s
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready',timeout=3)"]
+      interval: 30s
+      start_period: 20s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
+  ui:
+    image: ${OFC_UI_IMAGE:?Set the qualified UI image digest or offline tag}
+    user: "101:101"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    ports: ["${OFC_BIND_ADDRESS:-127.0.0.1}:${OFC_HTTPS_PORT:-8443}:8443"]
+    volumes:
+      - ./docker/nginx.production.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${OFC_TLS_DIR:?Set certificate directory}:/tls:ro
+    networks: [private, ingress]
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 64
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, "wget --no-check-certificate -q -O /dev/null https://127.0.0.1:8443/"]
+      interval: 30s
+      start_period: 20s
+      start_interval: 2s
+      timeout: 5s
+      retries: 3
+networks:
+  private:
+    internal: true
+  ingress:
+    driver: bridge

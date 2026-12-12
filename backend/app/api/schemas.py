@@ -10,11 +10,11 @@ from pydantic import BaseModel, Field
 
 class LlmProfileIn(BaseModel):
     name: str
-    base_url: str
+    base_url: str = Field(max_length=512)
     api_key: str = ""
     model: str
-    temperature: float = 0.3
-    max_tokens: int = 4096
+    temperature: float = Field(default=0.3, ge=0, le=2)
+    max_tokens: int = Field(default=4096, ge=1, le=65536)
     system_prompt: Optional[str] = None
     is_default: bool = False
 
@@ -22,7 +22,7 @@ class LlmProfileIn(BaseModel):
 class LlmProfileOut(BaseModel):
     id: int
     name: str
-    base_url: str
+    base_url: str = Field(max_length=512)
     model: str
     temperature: float
     max_tokens: int
@@ -91,7 +91,7 @@ class FileOut(BaseModel):
 
 class DocumentIn(BaseModel):
     title: str
-    body_md: str = ""
+    body_md: str = Field(default="", max_length=200000)
     filename: str = ""
     format: str = "markdown"
     role: str = "example"
@@ -137,6 +137,7 @@ class ReportProjectIn(BaseModel):
 
 
 class ReportTheme(BaseModel):
+    asset_version: Optional[int] = None
     heading_font: Optional[str] = None
     body_font: Optional[str] = None
     header_text: str = ""
@@ -154,11 +155,14 @@ class ReportTheme(BaseModel):
 
 
 class ThemeImportIn(BaseModel):
+    version: int
     source: str = Field(description="file | document")
     source_id: int
 
 
 class ReportProjectUpdate(BaseModel):
+    version: int
+
     title: Optional[str] = None
     brief: Optional[str] = None
     file_ids: Optional[list[int]] = None
@@ -173,6 +177,11 @@ class ReportProjectUpdate(BaseModel):
 
 
 class ReportProjectOut(BaseModel):
+    version: int
+    editorial_status: str
+    current_revision_id: Optional[int] = None
+    owner_id: Optional[int] = None
+
     id: int
     title: str
     brief: str

@@ -19,6 +19,22 @@ class Settings(BaseSettings):
     ofc_secret_key: str = "change-me-to-a-long-random-string"
     ofc_fernet_key: str = ""
 
+    ofc_environment: str = "development"
+    ofc_secret_key_file: str = ""
+    ofc_keyring_file: str = ""
+    ofc_key_id: str = "primary"
+    ofc_cookie_secure: bool = True
+    ofc_session_seconds: int = 28800
+    ofc_allowed_llm_urls: str = "http://127.0.0.1:11434/v1"
+    ofc_allowed_db_hosts: str = ""
+    ofc_sqlite_roots: str = ""
+    ofc_max_upload_bytes: int = 10 * 1024 * 1024
+    ofc_project_quota_bytes: int = 100 * 1024 * 1024
+    ofc_query_timeout_seconds: int = 5
+    ofc_query_max_bytes: int = 1024 * 1024
+    ofc_max_active_jobs: int = 2
+    ofc_context_tokens: int = 32768
+
     llm_base_url: str = "http://127.0.0.1:11434/v1"
     llm_api_key: str = "ollama"
     llm_model: str = "llama3.1"
@@ -84,5 +100,17 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
+    if settings.ofc_secret_key_file:
+        secret_path = Path(settings.ofc_secret_key_file)
+        if secret_path.stat().st_mode & 0o077:
+            raise ValueError("Secret files must be readable only by their owner")
+        settings.ofc_secret_key = secret_path.read_text().strip()
+    if settings.ofc_environment == "production":
+        if len(settings.ofc_secret_key) < 32 or settings.ofc_secret_key.startswith("change-me"):
+            raise ValueError(
+                "Production requires a non-sample encryption secret of at least 32 characters"
+            )
+        if not settings.ofc_cookie_secure:
+            raise ValueError("Production requires secure cookies")
     settings.ensure_dirs()
     return settings

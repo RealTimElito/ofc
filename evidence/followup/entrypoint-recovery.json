@@ -1,0 +1,354 @@
+{
+  "host": "spock",
+  "machine": "x86_64",
+  "model": "synthetic-fixture",
+  "real_model": false,
+  "targets": "PROVISIONAL: 2 simultaneous jobs, 2 readers, burst 20; API p95 <2s; recovery <60s; snapshot RPO 0 committed transactions",
+  "status": "failed",
+  "production_security_profile": false,
+  "effective_workload_nnp_required": true,
+  "snap_entrypoint_nnp": true,
+  "backup_location": {
+    "data_root": "/mnt/8TB1/tim/ofc-qualification-trials/ofc-qualification-ptx5mhk6",
+    "backup_root": "/home/tim/ofc-recovery-vault/ofc-vault-puqdd9r8",
+    "separate_filesystem": true
+  },
+  "effective_security": {
+    "api": {
+      "image_id": "sha256:528b1b82477d646b7eb887ef4f126243097f5085adc9899871429186df9120d4",
+      "security_opt": [
+        "no-new-privileges:false"
+      ],
+      "apparmor": "docker-default (enforce)",
+      "process_status": [
+        "Uid:\t10001\t10001\t10001\t10001",
+        "CapEff:\t0000000000000000",
+        "NoNewPrivs:\t1",
+        "Seccomp:\t2"
+      ],
+      "read_only": true,
+      "published_ports": {
+        "8000/tcp": null
+      }
+    },
+    "ui": {
+      "image_id": "sha256:a096b6633dd38aa683fa8f6b06739ced41a961c2eb7c15619f3aef40dda1fd36",
+      "security_opt": [
+        "no-new-privileges:false"
+      ],
+      "apparmor": "docker-default (enforce)",
+      "process_status": [
+        "Uid:\t101\t101\t101\t101",
+        "CapEff:\t0000000000000000",
+        "NoNewPrivs:\t1",
+        "Seccomp:\t2"
+      ],
+      "read_only": true,
+      "published_ports": {
+        "8080/tcp": null,
+        "8443/tcp": [
+          {
+            "HostIp": "192.168.3.40",
+            "HostPort": "39173"
+          }
+        ]
+      }
+    },
+    "migrate": "docker-default (enforce)\nUid:\t10001\t10001\t10001\t10001\nCapEff:\t0000000000000000\nNoNewPrivs:\t1\nSeccomp:\t2"
+  },
+  "lan_client": {
+    "client": "tim@data.local",
+    "target": "https://192.168.3.40:39173/",
+    "http_status": 200,
+    "synthetic_certificate_only": true
+  },
+  "ready": {
+    "status": "ready",
+    "schema": "0001_hardening",
+    "version": "0.2.0",
+    "commit": "e99ef658b89ec75b5f21875a87385216251925f5"
+  },
+  "mixed_uploads": [
+    {
+      "name": "synthetic-0.txt",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-1.txt",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-2.txt",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-3.txt",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-4.txt",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-5.txt",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-6.txt",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-7.txt",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-0.md",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-1.md",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-2.md",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-3.md",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-4.md",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-5.md",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-6.md",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-7.md",
+      "bytes": 77000,
+      "sha256": "0973ca5dc2d4bf2b1e9e71dd3654d56d541d8cc425d7b90610fdcbe9b3e62379"
+    },
+    {
+      "name": "synthetic-0.csv",
+      "bytes": 66013,
+      "sha256": "5b1762fc8fe71ecdaa1ac389743533d617a59444ff5ef25150895301ec8d7e2f"
+    },
+    {
+      "name": "synthetic-1.csv",
+      "bytes": 66013,
+      "sha256": "5b1762fc8fe71ecdaa1ac389743533d617a59444ff5ef25150895301ec8d7e2f"
+    },
+    {
+      "name": "synthetic-2.csv",
+      "bytes": 66013,
+      "sha256": "5b1762fc8fe71ecdaa1ac389743533d617a59444ff5ef25150895301ec8d7e2f"
+    },
+    {
+      "name": "synthetic-3.csv",
+      "bytes": 66013,
+      "sha256": "5b1762fc8fe71ecdaa1ac389743533d617a59444ff5ef25150895301ec8d7e2f"
+    },
+    {
+      "name": "synthetic-4.csv",
+      "bytes": 66013,
+      "sha256": "5b1762fc8fe71ecdaa1ac389743533d617a59444ff5ef25150895301ec8d7e2f"
+    },
+    {
+      "name": "synthetic-5.csv",
+      "bytes": 66013,
+      "sha256": "5b1762fc8fe71ecdaa1ac389743533d617a59444ff5ef25150895301ec8d7e2f"
+    },
+    {
+      "name": "synthetic-6.csv",
+      "bytes": 66013,
+      "sha256": "5b1762fc8fe71ecdaa1ac389743533d617a59444ff5ef25150895301ec8d7e2f"
+    },
+    {
+      "name": "synthetic-7.csv",
+      "bytes": 66013,
+      "sha256": "5b1762fc8fe71ecdaa1ac389743533d617a59444ff5ef25150895301ec8d7e2f"
+    },
+    {
+      "name": "synthetic-0.tsv",
+      "bytes": 66013,
+      "sha256": "a7db5ffdd257fb476366345cea71d2465b047f6842490cc53bdd24e421c360b5"
+    },
+    {
+      "name": "synthetic-1.tsv",
+      "bytes": 66013,
+      "sha256": "a7db5ffdd257fb476366345cea71d2465b047f6842490cc53bdd24e421c360b5"
+    },
+    {
+      "name": "synthetic-2.tsv",
+      "bytes": 66013,
+      "sha256": "a7db5ffdd257fb476366345cea71d2465b047f6842490cc53bdd24e421c360b5"
+    },
+    {
+      "name": "synthetic-3.tsv",
+      "bytes": 66013,
+      "sha256": "a7db5ffdd257fb476366345cea71d2465b047f6842490cc53bdd24e421c360b5"
+    },
+    {
+      "name": "synthetic-4.tsv",
+      "bytes": 66013,
+      "sha256": "a7db5ffdd257fb476366345cea71d2465b047f6842490cc53bdd24e421c360b5"
+    },
+    {
+      "name": "synthetic-5.tsv",
+      "bytes": 66013,
+      "sha256": "a7db5ffdd257fb476366345cea71d2465b047f6842490cc53bdd24e421c360b5"
+    },
+    {
+      "name": "synthetic-6.tsv",
+      "bytes": 66013,
+      "sha256": "a7db5ffdd257fb476366345cea71d2465b047f6842490cc53bdd24e421c360b5"
+    },
+    {
+      "name": "synthetic-7.tsv",
+      "bytes": 66013,
+      "sha256": "a7db5ffdd257fb476366345cea71d2465b047f6842490cc53bdd24e421c360b5"
+    },
+    {
+      "name": "synthetic-0.json",
+      "bytes": 77017,
+      "sha256": "3127aa63790bdb9fe4df2e438d643df91b3f9748e6ac3a6a45f16537ca3ed35c"
+    },
+    {
+      "name": "synthetic-1.json",
+      "bytes": 77017,
+      "sha256": "3127aa63790bdb9fe4df2e438d643df91b3f9748e6ac3a6a45f16537ca3ed35c"
+    },
+    {
+      "name": "synthetic-2.json",
+      "bytes": 77017,
+      "sha256": "3127aa63790bdb9fe4df2e438d643df91b3f9748e6ac3a6a45f16537ca3ed35c"
+    },
+    {
+      "name": "synthetic-3.json",
+      "bytes": 77017,
+      "sha256": "3127aa63790bdb9fe4df2e438d643df91b3f9748e6ac3a6a45f16537ca3ed35c"
+    },
+    {
+      "name": "synthetic-4.json",
+      "bytes": 77017,
+      "sha256": "3127aa63790bdb9fe4df2e438d643df91b3f9748e6ac3a6a45f16537ca3ed35c"
+    },
+    {
+      "name": "synthetic-5.json",
+      "bytes": 77017,
+      "sha256": "3127aa63790bdb9fe4df2e438d643df91b3f9748e6ac3a6a45f16537ca3ed35c"
+    },
+    {
+      "name": "synthetic-6.json",
+      "bytes": 77017,
+      "sha256": "3127aa63790bdb9fe4df2e438d643df91b3f9748e6ac3a6a45f16537ca3ed35c"
+    },
+    {
+      "name": "synthetic-7.json",
+      "bytes": 77017,
+      "sha256": "3127aa63790bdb9fe4df2e438d643df91b3f9748e6ac3a6a45f16537ca3ed35c"
+    },
+    {
+      "name": "synthetic-0.docx",
+      "bytes": 9496118,
+      "sha256": "416cad886577359015042e314771a1c50300ac54f515bf54850ddb9037696135"
+    },
+    {
+      "name": "synthetic-1.docx",
+      "bytes": 9496118,
+      "sha256": "416cad886577359015042e314771a1c50300ac54f515bf54850ddb9037696135"
+    },
+    {
+      "name": "synthetic-2.docx",
+      "bytes": 9496118,
+      "sha256": "416cad886577359015042e314771a1c50300ac54f515bf54850ddb9037696135"
+    },
+    {
+      "name": "synthetic-3.docx",
+      "bytes": 9496118,
+      "sha256": "416cad886577359015042e314771a1c50300ac54f515bf54850ddb9037696135"
+    },
+    {
+      "name": "synthetic-4.docx",
+      "bytes": 9496118,
+      "sha256": "416cad886577359015042e314771a1c50300ac54f515bf54850ddb9037696135"
+    },
+    {
+      "name": "synthetic-5.docx",
+      "bytes": 9496118,
+      "sha256": "416cad886577359015042e314771a1c50300ac54f515bf54850ddb9037696135"
+    },
+    {
+      "name": "synthetic-6.docx",
+      "bytes": 9496118,
+      "sha256": "416cad886577359015042e314771a1c50300ac54f515bf54850ddb9037696135"
+    },
+    {
+      "name": "synthetic-7.docx",
+      "bytes": 9496118,
+      "sha256": "416cad886577359015042e314771a1c50300ac54f515bf54850ddb9037696135"
+    }
+  ],
+  "two_generation_seconds": 2.319,
+  "steady": {
+    "requests": 100,
+    "concurrency": 2,
+    "p50_ms": 95.75,
+    "p95_ms": 623.73,
+    "p99_ms": 2121.01,
+    "errors": 0
+  },
+  "burst": {
+    "requests": 100,
+    "concurrency": 20,
+    "p50_ms": 106.43,
+    "p95_ms": 8421.34,
+    "p99_ms": 9298.76,
+    "errors": 0
+  },
+  "invocation": [
+    "scripts/deployment_trial.py",
+    "--api-image",
+    "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+    "--ui-image",
+    "ofc-ui:e99ef658b89ec75b5f21875a87385216251925f5",
+    "--snap-entrypoint-nnp",
+    "--extended-recovery",
+    "--trial-root",
+    "/mnt/8TB1/tim/ofc-qualification-trials",
+    "--backup-root",
+    "/home/tim/ofc-recovery-vault",
+    "--bind-address",
+    "192.168.3.40",
+    "--lan-probe-host",
+    "tim@data.local",
+    "--previous-api-image",
+    "ofc-api:e99ef658b89ec75b5f21875a87385216251925f5",
+    "--previous-ui-image",
+    "ofc-ui:e99ef658b89ec75b5f21875a87385216251925f5",
+    "--output",
+    "evidence/followup/entrypoint-recovery.json"
+  ],
+  "seconds": 59.634
+}

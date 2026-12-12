@@ -1,0 +1,42 @@
+name: disposable-release-tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  release-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --require-hashes -r backend/requirements.txt
+          .venv/bin/pip install -r backend/requirements-test.txt
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Use the release SQLite library for host checks
+        run: |
+          docker build --target sqlite-build -f docker/Dockerfile.api -t ofc-sqlite-ci .
+          sqlite_container=$(docker create ofc-sqlite-ci)
+          trap 'docker rm "$sqlite_container" >/dev/null' EXIT
+          mkdir -p "$RUNNER_TEMP/ofc-sqlite"
+          docker cp "$sqlite_container:/opt/ofc-sqlite/lib" "$RUNNER_TEMP/ofc-sqlite/"
+          printf '%s\n' "LD_LIBRARY_PATH=$RUNNER_TEMP/ofc-sqlite/lib" >> "$GITHUB_ENV"
+      - name: Run full release tests and dependency scans
+        run: |
+          PYTHONPATH=backend .venv/bin/python -c 'import sqlite3; from app.db.session import require_safe_sqlite; require_safe_sqlite(); print("Release SQLite:", sqlite3.sqlite_version)'
+          OFC_PYTHON=.venv/bin/python scripts/release-test --full --scan --output-dir release/ci
+      - name: Preserve release evidence even when a check fails
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release/ci/

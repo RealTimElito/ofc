@@ -1,0 +1,20 @@
+[
+  {
+    "url": "http://spockify.eu/v1/models",
+    "resolved_ip": "192.168.3.106",
+    "tls_verified": false,
+    "credential_sent": false,
+    "exit": 0,
+    "response": "HTTP/1.1 401 Unauthorized\nDate: Wed, 09 Dec 2026 21:38:26 GMT\nContent-Type: application/json\nContent-Length: 115\nConnection: keep-alive\n\n{\"error\":{\"message\":\"Authentication Error, No api key passed in.\",\"type\":\"auth_error\",\"param\":\"None\",\"code\":\"401\"}}",
+    "error": ""
+  },
+  {
+    "url": "https://spockify.eu/v1/models",
+    "resolved_ip": "192.168.3.106",
+    "tls_verified": false,
+    "credential_sent": false,
+    "exit": 0,
+    "response": "HTTP/2 401 \ndate: Wed, 09 Dec 2026 21:38:26 GMT\ncontent-type: application/json\ncontent-length: 115\nstrict-transport-security: max-age=31536000; includeSubDomains\n\n{\"error\":{\"message\":\"Authentication Error, No api key passed in.\",\"type\":\"auth_error\",\"param\":\"None\",\"code\":\"401\"}}",
+    "error": ""
+  }
+]

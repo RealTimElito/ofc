@@ -71,6 +71,10 @@ export type ReportTheme = {
 };
 
 export type ReportProject = {
+  version: number;
+  editorial_status: string;
+  owner_id: number | null;
+  current_revision_id: number | null;
   id: number;
   title: string;
   brief: string;
@@ -124,7 +128,10 @@ export type LlmPingResult = {
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
+  const csrf = document.cookie.split("; ").find(c => c.startsWith("ofc_csrf="))?.split("=")[1];
+  const headers = new Headers(init?.headers);
+  if (csrf) headers.set("X-CSRF-Token", decodeURIComponent(csrf));
+  const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -253,8 +260,8 @@ export const api = {
       `/api/reports/${id}/cancel`,
       { method: "POST" },
     ),
-  scrubBleed: (id: number) =>
-    request<ReportProject>(`/api/reports/${id}/scrub-bleed`, { method: "POST" }),
+  scrubBleed: (id: number, version: number) =>
+    request<ReportProject>(`/api/reports/${id}/scrub-bleed?version=${version}`, { method: "POST" }),
   checkReport: (id: number) =>
     request<CheckResult>(`/api/reports/${id}/check`, { method: "POST" }),
   listReportRuns: (id: number, opts?: { limit?: number; errorsOnly?: boolean }) => {
@@ -270,14 +277,14 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role }),
     }),
-  importTheme: (id: number, source: "file" | "document", sourceId: number) =>
+  importTheme: (id: number, source: "file" | "document", sourceId: number, version: number) =>
     request<ReportProject>(`/api/reports/${id}/theme/import`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source, source_id: sourceId }),
+      body: JSON.stringify({ source, source_id: sourceId, version }),
     }),
-  clearTheme: (id: number) =>
-    request<ReportProject>(`/api/reports/${id}/theme`, { method: "DELETE" }),
+  clearTheme: (id: number, version: number) =>
+    request<ReportProject>(`/api/reports/${id}/theme?version=${version}`, { method: "DELETE" }),
   contextPreview: (id: number) =>
     request<{
       title: string;
@@ -294,3 +301,5 @@ export const api = {
       examples_preview: string;
     }>(`/api/reports/${id}/context-preview`),
 };
+
+export const authRequest = request;

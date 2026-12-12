@@ -1,0 +1,10 @@
+{
+  "dialect": "mysql",
+  "image": "mysql:8.4@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378",
+  "version": "8.4.13",
+  "readonly_identity": "reader (SELECT only)",
+  "result_rows": 1,
+  "timeout_seconds": 1.002,
+  "recovery_query": "pass",
+  "total_seconds": 6.591
+}

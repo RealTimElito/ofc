@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://127.0.0.1:8000",
+      "/api": process.env.OFC_TEST_API_URL || "http://127.0.0.1:8000",
     },
   },
   build: {

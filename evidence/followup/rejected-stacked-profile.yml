@@ -1,0 +1,21 @@
+# Spock Snap Docker compatibility; apply after compose.production.yml.
+# Retain the inherited Snap profile and stack docker-default. Its home interface
+# permits SQLite locks on files owned by container UID 10001 in these paths.
+# Existing storage requires verified backup/restore --runtime-root /home/ofc/data;
+# source SQLite files must be readable and owned by UID 10001. No host policy edits.
+x-snap-api: &snap-api
+  security_opt: !override ["no-new-privileges:true", "apparmor=&docker-default"]
+  environment:
+    OFC_DATA_DIR: /home/ofc/data
+    OFC_SQLITE_ROOTS: /home/ofc/sources
+  volumes: !override
+    - ${OFC_STORAGE:?Set persistent OFC storage}:/home/ofc/data
+    - ${OFC_KEY_FILE:?Set protected encryption key file}:/run/secrets/ofc-key:ro
+    - ${OFC_SOURCE_ROOT:?Set approved read-only source directory}:/home/ofc/sources:ro
+services:
+  migrate:
+    <<: *snap-api
+  api:
+    <<: *snap-api
+  ui:
+    security_opt: !override ["no-new-privileges:true", "apparmor=&docker-default"]

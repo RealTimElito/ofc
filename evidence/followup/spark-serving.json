@@ -1,0 +1,801 @@
+[
+  {
+    "kind": "Deployment",
+    "name": "litellm",
+    "containers": [
+      {
+        "name": "litellm",
+        "image": "localhost:32000/spockify-litellm:content-safe-20261130",
+        "ports": [
+          {
+            "containerPort": 4000,
+            "name": "http",
+            "protocol": "TCP"
+          }
+        ],
+        "safe_args": [
+          "--config",
+          "/app/config/config.yaml",
+          "--port",
+          "4000"
+        ],
+        "backend_env": {},
+        "mounts": [
+          {
+            "name": "config",
+            "path": "/app/config",
+            "subPath": null
+          },
+          {
+            "name": "routing",
+            "path": "/app/routing",
+            "subPath": null
+          }
+        ]
+      }
+    ],
+    "configmap_volumes": [
+      {
+        "name": "config",
+        "configMap": "litellm-config"
+      }
+    ]
+  },
+  {
+    "kind": "Deployment",
+    "name": "ollama",
+    "containers": [
+      {
+        "name": "ollama",
+        "image": "localhost:32000/spockify-ollama:latest",
+        "ports": [
+          {
+            "containerPort": 11434,
+            "name": "http",
+            "protocol": "TCP"
+          }
+        ],
+        "safe_args": [],
+        "backend_env": {
+          "OLLAMA_HOST": "0.0.0.0:11434"
+        },
+        "mounts": [
+          {
+            "name": "models",
+            "path": "/root/.ollama",
+            "subPath": null
+          },
+          {
+            "name": "modelfiles",
+            "path": "/modelfiles",
+            "subPath": null
+          }
+        ]
+      }
+    ],
+    "configmap_volumes": [
+      {
+        "name": "modelfiles",
+        "configMap": "ollama-modelfiles"
+      }
+    ]
+  },
+  {
+    "kind": "Deployment",
+    "name": "openwebui",
+    "containers": [
+      {
+        "name": "openwebui",
+        "image": "localhost:32000/spockify-openwebui:cartoon-live-20261117",
+        "ports": [
+          {
+            "containerPort": 8080,
+            "name": "http",
+            "protocol": "TCP"
+          }
+        ],
+        "safe_args": [],
+        "backend_env": {
+          "OPENAI_API_BASE_URL": "http://litellm.spockify.svc.cluster.local:4000/v1"
+        },
+        "mounts": [
+          {
+            "name": "comfy-models",
+            "path": "/var/lib/spockify/comfyui",
+            "subPath": null
+          },
+          {
+            "name": "scripts",
+            "path": "/scripts",
+            "subPath": null
+          },
+          {
+            "name": "data",
+            "path": "/app/backend/data",
+            "subPath": null
+          }
+        ]
+      }
+    ],
+    "configmap_volumes": [
+      {
+        "name": "scripts",
+        "configMap": "spockify-openwebui-scripts"
+      }
+    ]
+  },
+  {
+    "kind": "Deployment",
+    "name": "spockify-router",
+    "containers": [
+      {
+        "name": "router",
+        "image": "localhost:32000/spockify-router:content-safe-20261130",
+        "ports": [
+          {
+            "containerPort": 4100,
+            "name": "http",
+            "protocol": "TCP"
+          }
+        ],
+        "safe_args": [],
+        "backend_env": {},
+        "mounts": [
+          {
+            "name": "comfy-models",
+            "path": "/var/lib/spockify/comfyui",
+            "subPath": null
+          },
+          {
+            "name": "orchestrator-prompt",
+            "path": "/config/orchestrator-prompt.md",
+            "subPath": "orchestrator-prompt.md"
+          },
+          {
+            "name": "routing-rules",
+            "path": "/config/routing-rules.json",
+            "subPath": "routing-rules.json"
+          },
+          {
+            "name": "comfyui-flux-workflow",
+            "path": "/config/comfyui",
+            "subPath": null
+          },
+          {
+            "name": "spockify-data",
+            "path": "/var/lib/spockify",
+            "subPath": null
+          }
+        ]
+      }
+    ],
+    "configmap_volumes": [
+      {
+        "name": "orchestrator-prompt",
+        "configMap": "orchestrator-prompt"
+      },
+      {
+        "name": "routing-rules",
+        "configMap": "routing-rules"
+      },
+      {
+        "name": "comfyui-flux-workflow",
+        "configMap": "comfyui-flux-workflow"
+      }
+    ]
+  },
+  {
+    "kind": "Service",
+    "name": "litellm",
+    "type": "ClusterIP",
+    "clusterIP": "10.152.183.231",
+    "ports": [
+      {
+        "name": "http",
+        "port": 4000,
+        "protocol": "TCP",
+        "targetPort": "http"
+      }
+    ],
+    "externalIPs": []
+  },
+  {
+    "kind": "Service",
+    "name": "ollama",
+    "type": "ClusterIP",
+    "clusterIP": "10.152.183.116",
+    "ports": [
+      {
+        "name": "http",
+        "port": 11434,
+        "protocol": "TCP",
+        "targetPort": "http"
+      }
+    ],
+    "externalIPs": []
+  },
+  {
+    "kind": "Service",
+    "name": "openwebui",
+    "type": "ClusterIP",
+    "clusterIP": "10.152.183.166",
+    "ports": [
+      {
+        "name": "http",
+        "port": 8080,
+        "protocol": "TCP",
+        "targetPort": "http"
+      }
+    ],
+    "externalIPs": []
+  },
+  {
+    "kind": "Service",
+    "name": "spockify-router",
+    "type": "ClusterIP",
+    "clusterIP": "10.152.183.117",
+    "ports": [
+      {
+        "name": "http",
+        "port": 4100,
+        "protocol": "TCP",
+        "targetPort": "http"
+      }
+    ],
+    "externalIPs": []
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/v1",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/litellm",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/litellm-asset-prefix",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/chat",
+            "service": {
+              "name": "openwebui",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/",
+            "service": {
+              "name": "openwebui",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-api-docs",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/docs",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/redoc",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/openapi.json",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/swagger",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-downloads",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/downloads(/|$)(.*)",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-downloads-root",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/Spockify-IDE-0.7.2-x86_64.AppImage",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/Spockify-IDE_0.7.2_amd64.deb",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/Spockify-IDE-0.7.1-x86_64.AppImage",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/Spockify-IDE_0.7.1_amd64.deb",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/Spockify-IDE-0.7.0-x86_64.AppImage",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/Spockify-IDE_0.7.0_amd64.deb",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/Spockify-IDE-0.6.21-x86_64.AppImage",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/Spockify-IDE-1.129.1-x86_64.AppImage",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/Spockify-IDE_1.129.1_amd64.deb",
+            "service": {
+              "name": "spockify-downloads",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-ghost-fate",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/spockify/ghost/fate",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-ide-site",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/ide(/|$)(.*)",
+            "service": {
+              "name": "spockify-ide-site",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-images-api",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/v1/images",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/images",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-litellm-ui-api",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/\\.well-known/litellm-ui-config",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/(get|update|delete|add|config|key|team|user|spend|model|global|sso|login|logout|fallback|budget|tag|organization|credentials|provider|settings|email|audit|guardrails|public|utils|router|customer|cache|callback|upload|register|token|search|prompts|model_group|model_hub|litellm|scim|langfuse|cloudzero|mcp-rest|search_tools|active|callbacks|debug|test|routes|vector_store|vector_stores|milvus|guardrail|health)(/|$)",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-openai-root",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/models",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/chat/completions",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/embeddings",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/completions",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/audio",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/images",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/responses",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/moderations",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-site-apex",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/",
+            "service": {
+              "name": "spockify-ide-site",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-site-pages",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/(self-host|product|home|roadmap)/?",
+            "service": {
+              "name": "spockify-ide-site",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-ui-branding",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/ui/",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-ui-redirect",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/ui",
+            "service": {
+              "name": "litellm",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "Ingress",
+    "name": "spockify-videos-api",
+    "rules": [
+      {
+        "host": "spockify.eu",
+        "paths": [
+          {
+            "path": "/v1/videos",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/videos",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/v1/series",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/v1/audio/speech",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/v1/cartoon",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          },
+          {
+            "path": "/cartoon",
+            "service": {
+              "name": "spockify-router",
+              "port": {
+                "name": "http"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "ConfigMap",
+    "name": "litellm-config",
+    "keys": [
+      "config.yaml"
+    ],
+    "qwen_configuration": [
+      "- model_name: qwen3.8-flash-next-ud-UD-Q3_K_XL",
+      "api_base: os.environ/OLLAMA_API_BASE",
+      "model: ollama_chat/metalspork/qwen3.8-flash-next-ud:UD-Q3_K_XL",
+      "num_ctx: 262144"
+    ]
+  }
+]

@@ -1,0 +1,13 @@
+
+> ofc-ui@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /mnt/8TB1/tim/gigglebyte/ofc-hardening/frontend
+
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  21:15:30
+   Duration  720ms (environment 63%, tests 18%, import 10%, transform 9%)
+

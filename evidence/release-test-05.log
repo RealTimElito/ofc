@@ -1,0 +1,145 @@
+[WebServer] /tmp/ofc-hardening-venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+[WebServer]   from starlette.testclient import TestClient as TestClient  # noqa
+[WebServer] {"event": "http_request", "timestamp": 1796847332.6620996, "correlation_id": "71c34299-332f-4493-b88a-0fc2f713c928", "status": 200, "method": "POST", "duration_ms": 52.15}
+[WebServer] {"event": "http_request", "timestamp": 1796847332.704556, "correlation_id": "3cf6fa62-e109-47bc-9796-bdfaba62dea6", "status": 200, "method": "POST", "duration_ms": 38.72}
+[WebServer] {"event": "http_request", "timestamp": 1796847332.7214, "correlation_id": "4f6601ef-2c6d-4ec9-b7ac-aed09057f59e", "status": 200, "method": "POST", "duration_ms": 15.13}
+[WebServer] {"event": "http_request", "timestamp": 1796847332.7448661, "correlation_id": "50c3bf81-d8f7-4a17-8861-c536adbd9f19", "status": 200, "method": "POST", "duration_ms": 21.72}
+[WebServer] {"event": "http_request", "timestamp": 1796847332.7629342, "correlation_id": "60d0ed6c-9075-47a1-a091-f9552893046a", "status": 200, "method": "PATCH", "duration_ms": 16.6}
+[WebServer] {"event": "http_request", "timestamp": 1796847332.8121164, "correlation_id": "e87915b1-f4c1-4f92-a7ff-0dc92b0353a4", "status": 200, "method": "POST", "duration_ms": 47.64}
+[WebServer] {"event": "http_request", "timestamp": 1796847332.8237755, "correlation_id": "fb1ed225-afd5-4dad-99d7-a2fc4001b03c", "status": 200, "method": "POST", "duration_ms": 10.0}
+[WebServer] {"event": "http_request", "timestamp": 1796847332.8379712, "correlation_id": "660dbd9a-3e25-4cb1-a611-93dc1b3dde6c", "status": 200, "method": "POST", "duration_ms": 12.42}
+[WebServer] INFO:     Started server process [2353048]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:28181 (Press CTRL+C to quit)
+[WebServer] {"event": "http_request", "timestamp": 1796847333.6274862, "correlation_id": "00e8a610-3045-4335-89e7-7929388b1483", "status": 200, "method": "GET", "duration_ms": 1.11}
+[WebServer] (node:2353881) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:2353967) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] {"event": "http_request", "timestamp": 1796847334.8758364, "correlation_id": "a8f200c8-bd2f-4d6f-a6b5-20c722053a82", "status": 401, "method": "GET", "duration_ms": 2.22}
+[WebServer] {"event": "http_request", "timestamp": 1796847334.8884819, "correlation_id": "b0e5e267-62fa-49d1-a478-617fe52015aa", "status": 401, "method": "GET", "duration_ms": 1.7}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.3577106, "correlation_id": "34f37f0a-ffdf-45da-9db5-4c2cdc84537d", "status": 200, "method": "POST", "duration_ms": 45.82}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.3633668, "correlation_id": "6ee8e93a-2825-471b-bf72-a840b0e60023", "status": 200, "method": "GET", "duration_ms": 2.61}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.3689144, "correlation_id": "a3fb422b-0552-47fd-b0be-2c67e2189ad2", "status": 200, "method": "GET", "duration_ms": 3.51}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.448712, "correlation_id": "dfa466a0-937d-4486-8872-94a8585c1f37", "status": 200, "method": "GET", "duration_ms": 9.25}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.4566069, "correlation_id": "49e8e3d3-df88-465d-916b-80d7d4ac6854", "status": 200, "method": "GET", "duration_ms": 5.71}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7061148, "correlation_id": "2cdc582e-a380-468a-b44d-6f13e20bf39e", "status": 409, "method": "GET", "duration_ms": 35.36}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.707406, "correlation_id": "ff469f84-5137-4b32-aed2-10488d6d333f", "status": 200, "method": "GET", "duration_ms": 30.65}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7104478, "correlation_id": "ed219942-560a-4f1e-90a9-fcf87beb9746", "status": 200, "method": "GET", "duration_ms": 31.2}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7132132, "correlation_id": "50b6a2fa-b5f3-44cc-aac9-dcc612715c51", "status": 200, "method": "GET", "duration_ms": 35.83}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7227416, "correlation_id": "1435a98a-1e14-4923-b66e-9a5de4e968b9", "status": 200, "method": "GET", "duration_ms": 43.96}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7282195, "correlation_id": "e3170f44-c757-41a1-9ceb-644f7ad3da29", "status": 200, "method": "GET", "duration_ms": 52.9}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.736576, "correlation_id": "3b73488c-8dff-4501-92c8-bf98b5dfe7df", "status": 200, "method": "GET", "duration_ms": 56.75}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7388623, "correlation_id": "f5ed53ca-6e02-4e6f-861d-462c6ed5bf94", "status": 200, "method": "GET", "duration_ms": 24.63}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7405605, "correlation_id": "ba87dc5c-b99d-4abc-86ed-6eeeae094167", "status": 200, "method": "GET", "duration_ms": 31.38}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7421327, "correlation_id": "ec4c55af-1e41-4bf4-979f-dc52dc243216", "status": 200, "method": "GET", "duration_ms": 29.86}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7480917, "correlation_id": "796dd536-bbac-4f67-90b4-cb92a05e06fa", "status": 200, "method": "GET", "duration_ms": 23.01}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7570379, "correlation_id": "1bc03c21-cf09-4f95-8f77-191a00de2746", "status": 200, "method": "GET", "duration_ms": 26.58}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.7654266, "correlation_id": "dcf57c28-ef70-4107-b74b-91044bdfe7dc", "status": 200, "method": "GET", "duration_ms": 25.65}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.766315, "correlation_id": "531cea16-eb20-4472-ae80-4cf23c364a95", "status": 200, "method": "GET", "duration_ms": 28.22}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8052962, "correlation_id": "5c486c8f-8473-45b5-aeab-52e50ace79a4", "status": 200, "method": "POST", "duration_ms": 15.58}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8090994, "correlation_id": "e108f5f1-c415-49e1-9dd1-909e849e4fdd", "status": 200, "method": "GET", "duration_ms": 20.74}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8267908, "correlation_id": "2d51e7b9-73df-4750-8c0f-09701b571dd1", "status": 200, "method": "GET", "duration_ms": 37.69}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8348458, "correlation_id": "40f0b3e0-ad60-453a-bb5b-ddc1a9d35777", "status": 200, "method": "GET", "duration_ms": 22.25}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8388171, "correlation_id": "909c94ce-7435-4c12-ab5b-82d067d07b89", "status": 200, "method": "GET", "duration_ms": 42.81}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8412066, "correlation_id": "25c657e4-e0b2-47e9-9e38-c8ae14c94bee", "status": 200, "method": "GET", "duration_ms": 52.21}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8433511, "correlation_id": "f3cd14f8-a194-47a9-a414-3092b1e452da", "status": 200, "method": "GET", "duration_ms": 52.84}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8649657, "correlation_id": "95934519-80b3-499f-8d15-af513da7ee23", "status": 200, "method": "POST", "duration_ms": 11.62}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8685107, "correlation_id": "4cbbabe8-befd-4b17-b515-c129ae908084", "status": 200, "method": "POST", "duration_ms": 44.58}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8692458, "correlation_id": "1d48f389-1d06-44a1-9f07-1314e805017e", "status": 200, "method": "GET", "duration_ms": 26.41}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8790243, "correlation_id": "16bc5a9f-f9e7-4030-a634-e645069b50fd", "status": 401, "method": "GET", "duration_ms": 2.31}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.8825483, "correlation_id": "3526f804-adb2-4b90-b381-c08d5f9eeeb2", "status": 401, "method": "GET", "duration_ms": 2.21}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.883224, "correlation_id": "a1984e24-539c-4484-87c8-ebdf3ec453b9", "status": 200, "method": "GET", "duration_ms": 54.46}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.980816, "correlation_id": "14b59a02-bac9-463f-bd27-414dabb5bda9", "status": 200, "method": "POST", "duration_ms": 44.2}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.986253, "correlation_id": "78ede305-4efc-4a49-98ed-7240765b4232", "status": 200, "method": "GET", "duration_ms": 2.83}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.99131, "correlation_id": "6aed03e6-7915-451d-aa0b-52c7b30e80a2", "status": 200, "method": "GET", "duration_ms": 3.57}
+[WebServer] {"event": "http_request", "timestamp": 1796847335.9967165, "correlation_id": "ab9eb81b-770e-4814-9d20-c36253767fbf", "status": 200, "method": "GET", "duration_ms": 7.29}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.003428, "correlation_id": "98d8f51c-e5e5-49f7-a577-efda928b0120", "status": 200, "method": "GET", "duration_ms": 5.69}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.0745246, "correlation_id": "2d5d01f2-f0f6-466c-b652-a903ec4b6843", "status": 200, "method": "GET", "duration_ms": 21.25}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.0800507, "correlation_id": "e9c6567a-6da2-4b0d-8657-b68d82c8b8e1", "status": 200, "method": "GET", "duration_ms": 26.73}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.0824385, "correlation_id": "f1717eef-e51a-408f-8e08-3c9cc41de4af", "status": 200, "method": "GET", "duration_ms": 29.23}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.085286, "correlation_id": "6c4f5b27-c165-4310-8b14-a8f509e8d766", "status": 200, "method": "GET", "duration_ms": 31.92}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.0924125, "correlation_id": "f57bd789-1895-4869-b7b8-c47c81f4f3f7", "status": 200, "method": "GET", "duration_ms": 40.51}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.104087, "correlation_id": "53f004b0-4fd4-4238-a53f-12d6e85f2a63", "status": 200, "method": "GET", "duration_ms": 25.97}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1074655, "correlation_id": "f264a349-561d-437b-a8ba-48beb5f6259e", "status": 200, "method": "GET", "duration_ms": 25.92}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1095405, "correlation_id": "10a9d5e2-a674-40a5-90b7-5fbd5f251e21", "status": 200, "method": "GET", "duration_ms": 25.75}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.116542, "correlation_id": "0b878ee6-7751-4986-af6d-71fe31eceda2", "status": 200, "method": "GET", "duration_ms": 29.48}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1236024, "correlation_id": "be7a893f-8746-49d9-b0ee-4e2975c2d91c", "status": 200, "method": "GET", "duration_ms": 70.11}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1299765, "correlation_id": "db141f91-2f8c-49bf-b3f4-60c24949a7ec", "status": 200, "method": "GET", "duration_ms": 20.83}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1389053, "correlation_id": "de909d96-f908-4b09-b0b5-23d3eb987e00", "status": 200, "method": "POST", "duration_ms": 13.59}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1434946, "correlation_id": "999e7a65-4d69-4cad-a8b0-dc5dad505eff", "status": 200, "method": "GET", "duration_ms": 48.93}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.145962, "correlation_id": "5c8be7db-5fbc-4a21-9db8-c19a7e1855e4", "status": 200, "method": "GET", "duration_ms": 39.45}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1518316, "correlation_id": "2c926caa-a9f1-4459-a954-c314890e2d75", "status": 200, "method": "GET", "duration_ms": 33.88}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1580372, "correlation_id": "13f4629d-45b8-434c-9680-5c04e6dbb656", "status": 200, "method": "GET", "duration_ms": 17.48}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1637692, "correlation_id": "309d1a62-9c36-41ec-a54d-1f07cd99a9c8", "status": 200, "method": "GET", "duration_ms": 52.47}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1731668, "correlation_id": "f9287213-c6a8-481c-9519-576e83269a54", "status": 200, "method": "GET", "duration_ms": 41.37}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.176572, "correlation_id": "3e9aefd3-1050-40b9-8469-c7e17c305357", "status": 200, "method": "GET", "duration_ms": 23.17}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1863678, "correlation_id": "aa15a414-4ece-45c4-9d46-cdf1100542d9", "status": 200, "method": "GET", "duration_ms": 37.95}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1908553, "correlation_id": "2429ed24-8a58-44cf-86ab-99c83a9af332", "status": 200, "method": "GET", "duration_ms": 25.43}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.1937757, "correlation_id": "88ee2994-c736-4e19-b7a8-cc4c7c5c3857", "status": 200, "method": "GET", "duration_ms": 18.66}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.2516775, "correlation_id": "51bd8f12-4095-465d-9b46-15b6f1639196", "status": 200, "method": "POST", "duration_ms": 14.75}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.2607176, "correlation_id": "2ecb16e0-b18e-4457-a71d-cf5ec3f399e4", "status": 200, "method": "GET", "duration_ms": 6.75}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.2781749, "correlation_id": "e4553f64-f6be-47b2-acef-16d912fbd07a", "status": 200, "method": "GET", "duration_ms": 12.34}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.2829542, "correlation_id": "87d15fff-2464-4176-8aa7-d43ad90079e1", "status": 200, "method": "GET", "duration_ms": 17.58}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.3323786, "correlation_id": "dc8265fc-94d2-45cc-b8a9-cbef05d27095", "status": 200, "method": "GET", "duration_ms": 26.78}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.3915727, "correlation_id": "23e7dbce-4ac4-48db-a601-0434e551d135", "status": 200, "method": "POST", "duration_ms": 4.62}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.413354, "correlation_id": "02941ec7-546a-44fa-a3b1-2f84bfbc72a4", "status": 401, "method": "GET", "duration_ms": 3.19}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.4167504, "correlation_id": "afe0e35b-5833-4fd3-b095-fcdef6b4d375", "status": 401, "method": "GET", "duration_ms": 1.97}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.5015512, "correlation_id": "e90417d0-1a80-4c2b-a3d0-4d9337add784", "status": 200, "method": "POST", "duration_ms": 48.32}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.5069444, "correlation_id": "5bd8487b-ede6-4430-ba47-ef0d2ca9e2ca", "status": 200, "method": "GET", "duration_ms": 2.76}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.5122306, "correlation_id": "237cdc4c-4110-49c8-8308-73d8b363c95b", "status": 200, "method": "GET", "duration_ms": 3.85}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.5188134, "correlation_id": "389606e6-2cb1-4514-b73c-229d0c8b51e4", "status": 200, "method": "GET", "duration_ms": 8.41}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.5257008, "correlation_id": "efbbb53b-af80-4d9d-bd07-e238f080334c", "status": 200, "method": "GET", "duration_ms": 5.62}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6166399, "correlation_id": "8e759893-2f3c-47c2-bb5b-1ff6cd543b20", "status": 200, "method": "GET", "duration_ms": 29.56}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.619728, "correlation_id": "2c0c7128-e75e-47ce-ac9c-9e19109ba586", "status": 200, "method": "GET", "duration_ms": 32.71}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6250887, "correlation_id": "dbb11140-e83f-4928-b8bc-2edf7dba24ad", "status": 200, "method": "GET", "duration_ms": 37.88}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.626748, "correlation_id": "0f4f115b-4931-41d9-9bfd-7861d9512cfd", "status": 200, "method": "GET", "duration_ms": 40.41}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.630217, "correlation_id": "4d77ab64-0773-4223-9a2c-69132b6c5ac6", "status": 200, "method": "GET", "duration_ms": 44.41}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6358926, "correlation_id": "ac01d394-c379-41dd-ac9b-2c5d017e3e63", "status": 200, "method": "GET", "duration_ms": 48.63}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6383078, "correlation_id": "e4a0d2c7-c06e-4549-98bc-5da0ee7b8e64", "status": 200, "method": "GET", "duration_ms": 19.58}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6439745, "correlation_id": "4976c0c3-e348-42b8-9d2f-7ac16711e646", "status": 200, "method": "GET", "duration_ms": 22.78}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6536338, "correlation_id": "4c1b4d06-f97f-4c8f-8218-22849fceecd3", "status": 200, "method": "GET", "duration_ms": 27.33}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.657532, "correlation_id": "9aa73861-aa12-4538-b2d9-5562abdaf6d0", "status": 200, "method": "GET", "duration_ms": 29.31}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6591806, "correlation_id": "e507b3b7-ccf5-4add-a9e4-40d901344772", "status": 200, "method": "GET", "duration_ms": 18.75}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6703959, "correlation_id": "ab890655-f9ec-4855-9caf-e085dc37ba33", "status": 200, "method": "POST", "duration_ms": 11.71}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.680374, "correlation_id": "2bf8c41a-40b4-4c76-8e77-1eb9080ad867", "status": 200, "method": "GET", "duration_ms": 48.61}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6828938, "correlation_id": "f07e89fa-7ceb-4138-ba89-82ef84e4ccc7", "status": 200, "method": "GET", "duration_ms": 45.65}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.6962857, "correlation_id": "7efaf39c-03d1-4850-8e87-83e7264a330d", "status": 200, "method": "GET", "duration_ms": 24.26}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7002103, "correlation_id": "2b833107-eead-4cdd-9ea6-93bbc2fd9291", "status": 200, "method": "GET", "duration_ms": 53.47}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7026057, "correlation_id": "021662bf-551f-4817-a162-51c82587a69b", "status": 200, "method": "GET", "duration_ms": 47.58}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7391787, "correlation_id": "78a8388f-781a-4ec6-b2c2-166377d4b312", "status": 200, "method": "GET", "duration_ms": 53.97}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7419434, "correlation_id": "1f3e7f7d-dd2b-4c05-a62d-cc843371801c", "status": 200, "method": "POST", "duration_ms": 59.79}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7424948, "correlation_id": "230121fc-cfaf-49f8-9296-4682f5fec7f8", "status": 200, "method": "GET", "duration_ms": 40.8}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7490685, "correlation_id": "075f162a-90e6-4176-8281-99b55711b49a", "status": 200, "method": "GET", "duration_ms": 45.05}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7525556, "correlation_id": "1b280db8-7878-4c26-aab3-48a44c823f80", "status": 200, "method": "GET", "duration_ms": 91.89}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7533958, "correlation_id": "b484854f-ab7a-4ad7-98de-4efdd55ce141", "status": 200, "method": "GET", "duration_ms": 9.51}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7743971, "correlation_id": "07815f4e-fdfd-469b-953a-9b93c0d96141", "status": 200, "method": "GET", "duration_ms": 17.22}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.775047, "correlation_id": "da8fad49-e3aa-475b-9794-50ebdea1af05", "status": 200, "method": "GET", "duration_ms": 20.36}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.7789428, "correlation_id": "15feb569-dafe-4b37-b9d5-19a702a634e7", "status": 200, "method": "GET", "duration_ms": 21.9}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.8724947, "correlation_id": "1b21507e-564d-4463-82b4-c401250e5463", "status": 200, "method": "POST", "duration_ms": 3.8}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.8888535, "correlation_id": "29349671-835b-45ab-afc8-5b3dff1cc7e6", "status": 401, "method": "GET", "duration_ms": 1.87}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.8910208, "correlation_id": "e4520f59-3b46-4182-91cb-b3a334c9df06", "status": 401, "method": "GET", "duration_ms": 1.2}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.9841244, "correlation_id": "12e4b974-f754-495c-9dca-65047005427d", "status": 200, "method": "POST", "duration_ms": 47.14}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.9897351, "correlation_id": "512c5684-a350-42b4-b252-fa5c3faf2d75", "status": 200, "method": "GET", "duration_ms": 3.09}
+[WebServer] {"event": "http_request", "timestamp": 1796847336.9960182, "correlation_id": "a5a1e3f2-05d4-4ba5-a9ba-5bae473bbb06", "status": 200, "method": "GET", "duration_ms": 4.5}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.0004075, "correlation_id": "52326971-6842-4280-bbfc-e2aa00914f4b", "status": 200, "method": "GET", "duration_ms": 6.62}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.0069208, "correlation_id": "6b328ffe-dbc2-49fa-94a2-1af0c8f22b96", "status": 200, "method": "GET", "duration_ms": 5.25}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.02475, "correlation_id": "daebcd8b-4c5d-4e62-9f57-9f0e6017a37e", "status": 404, "method": "GET", "duration_ms": 5.26}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.0559983, "correlation_id": "1468cc4f-9b31-4852-8006-3de0ee179cb6", "status": 200, "method": "POST", "duration_ms": 3.81}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.072763, "correlation_id": "981217ff-09d2-4825-bf5f-ed948fd6eb39", "status": 401, "method": "GET", "duration_ms": 1.95}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.0759053, "correlation_id": "5c217b12-f12f-4f3a-8329-f813f83878cb", "status": 401, "method": "GET", "duration_ms": 1.87}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.161365, "correlation_id": "ad218110-b892-42f3-962a-d734139966ac", "status": 200, "method": "POST", "duration_ms": 42.05}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.167286, "correlation_id": "f9817840-910d-4c7e-a61d-642f1ecfe539", "status": 200, "method": "GET", "duration_ms": 2.93}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.1748002, "correlation_id": "8bd357df-7a2c-403d-8af7-9ba696a1890a", "status": 200, "method": "GET", "duration_ms": 5.66}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.177726, "correlation_id": "d97474df-e608-4d34-abd1-946aeba11986", "status": 200, "method": "GET", "duration_ms": 6.43}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.1845763, "correlation_id": "80aac78e-bdcb-45a2-9024-4e716dbf7e89", "status": 200, "method": "GET", "duration_ms": 4.33}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.242578, "correlation_id": "8a5ddea5-30e9-4c7a-8cdb-d46642e93554", "status": 200, "method": "GET", "duration_ms": 6.68}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.250013, "correlation_id": "5d793e03-5def-428a-b6b0-70d6f3797421", "status": 200, "method": "GET", "duration_ms": 5.94}
+[WebServer] {"event": "http_request", "timestamp": 1796847337.3217254, "correlation_id": "80a4f2da-7602-4ddc-a5fc-02350fae36b7", "status": 200, "method": "POST", "duration_ms": 51.42}
+  ✓  1 e2e/publication.spec.ts:9:1 › author and independent reviewer publish only the approved revision; admin manages accounts (2.9s)
+
+  1 passed (5.7s)

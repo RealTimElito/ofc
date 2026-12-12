@@ -1,0 +1,36 @@
+2026-12-09T21:23:15Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-09T21:23:16Z	INFO	[python] Licenses acquired from one or more METADATA files may be subject to additional terms. Use `--debug` flag to see all affected packages.
+2026-12-09T21:23:16Z	INFO	Detected OS	family="debian" version="13.8"
+2026-12-09T21:23:16Z	INFO	[debian] Detecting vulnerabilities...	os_version="13" pkg_num=87
+2026-12-09T21:23:16Z	INFO	Number of language-specific files	num=1
+2026-12-09T21:23:16Z	INFO	[python-pkg] Detecting vulnerabilities...
+2026-12-09T21:23:16Z	WARN	Using severities from other vendors for some vulnerabilities. Read https://trivy.dev/docs/v0.77/guide/scanner/vulnerability#severity-selection for details.
+2026-12-09T21:23:17Z	INFO	"--format cyclonedx" disables security scanning. Specify "--scanners vuln" explicitly if you want to include vulnerabilities in the "cyclonedx" report.
+2026-12-09T21:23:17Z	INFO	Detected OS	family="debian" version="13.8"
+2026-12-09T21:23:17Z	INFO	Number of language-specific files	num=1
+2026-12-09T21:23:17Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-09T21:23:17Z	INFO	Detected OS	family="alpine" version="3.24.2"
+2026-12-09T21:23:17Z	INFO	[alpine] Detecting vulnerabilities...	os_version="3.24" repository="3.24" pkg_num=31
+2026-12-09T21:23:17Z	INFO	Number of language-specific files	num=0
+2026-12-09T21:23:18Z	INFO	"--format cyclonedx" disables security scanning. Specify "--scanners vuln" explicitly if you want to include vulnerabilities in the "cyclonedx" report.
+2026-12-09T21:23:18Z	INFO	Detected OS	family="alpine" version="3.24.2"
+2026-12-09T21:23:18Z	INFO	Number of language-specific files	num=0
+{
+  "api": {
+    "image": "ofc-api:qualification-base-refresh",
+    "image_id": "sha256:2aef84d3fecd234337ac17ca8f813212afb9359813347dfa5cdc210b50791fdd",
+    "counts": {
+      "LOW": 69,
+      "HIGH": 47,
+      "MEDIUM": 60,
+      "UNKNOWN": 17
+    },
+    "fixable_high_critical": []
+  },
+  "ui": {
+    "image": "ofc-ui:e99ef658b89ec75b5f21875a87385216251925f5",
+    "image_id": "sha256:a096b6633dd38aa683fa8f6b06739ced41a961c2eb7c15619f3aef40dda1fd36",
+    "counts": {},
+    "fixable_high_critical": []
+  }
+}

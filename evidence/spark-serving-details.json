@@ -1,0 +1,80 @@
+{
+  "litellm": {
+    "OLLAMA_API_BASE": "http://ollama.spockify.svc.cluster.local:11434"
+  },
+  "spockify-router": {
+    "OLLAMA_API_BASE": "http://ollama.spockify.svc.cluster.local:11434"
+  },
+  "ollama_version": {
+    "version": "0.40.2"
+  },
+  "qwen_metadata": {
+    "error": "HTTPError"
+  },
+  "resident_models": {
+    "models": [
+      {
+        "name": "gpt-oss:20b",
+        "model": "gpt-oss:20b",
+        "size": 12870976798,
+        "digest": "9ba9cc2b4e02463b933096090530aef679d534dd91ecc9afadfb2dbfdc59f3c5",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "gpt-oss",
+          "families": [
+            "gpt-oss"
+          ],
+          "parameter_size": "20.9B",
+          "quantization_level": "MXFP4"
+        },
+        "expires_at": "2319-03-21T15:56:59.732645644Z",
+        "size_vram": 12870976798,
+        "context_length": 16384,
+        "runner": "llamacpp"
+      },
+      {
+        "name": "gpt-oss:120b",
+        "model": "gpt-oss:120b",
+        "size": 64463076065,
+        "digest": "ad84bf7720de3aac13b8f07008047c85ff5c277721a648dbf51517453a0331f6",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "gpt-oss",
+          "families": [
+            "gpt-oss"
+          ],
+          "parameter_size": "116.8B",
+          "quantization_level": "MXFP4"
+        },
+        "expires_at": "2319-03-21T15:45:49.043447927Z",
+        "size_vram": 64463076065,
+        "context_length": 16384,
+        "runner": "llamacpp"
+      }
+    ]
+  },
+  "listeners": [
+    "State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess",
+    "LISTEN 0      4096         0.0.0.0:22         0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:33773      0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:9099       0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:11000      0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:10256      0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:10249      0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:10248      0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:631        0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:1338       0.0.0.0:*          ",
+    "LISTEN 0      4096      127.0.0.54:53         0.0.0.0:*          ",
+    "LISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*          ",
+    "LISTEN 0      4096       127.0.0.1:19001      0.0.0.0:*          ",
+    "LISTEN 0      4096            [::]:22            [::]:*          ",
+    "LISTEN 0      4096               *:10257            *:*          ",
+    "LISTEN 0      4096               *:10259            *:*          ",
+    "LISTEN 0      4096               *:10250            *:*          ",
+    "LISTEN 0      4096           [::1]:631           [::]:*          ",
+    "LISTEN 0      4096               *:16443            *:*          ",
+    "LISTEN 0      4096               *:25000            *:*          "
+  ]
+}

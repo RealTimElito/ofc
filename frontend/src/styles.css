@@ -1386,3 +1386,8 @@ tr.row-stub td {
     padding: var(--space-4) var(--space-4) var(--space-5);
   }
 }
+
+.session-bar { padding: .6rem 1rem; border-bottom: 1px solid #444; display: flex; align-items: center; gap: 1rem; }
+.editorial-panel { margin: 1rem 0; padding: 1rem; }
+.editorial-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+a[aria-disabled="true"] { opacity: .5; }

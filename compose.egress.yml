@@ -1,0 +1,11 @@
+# Enable only after the documented DOCKER-USER firewall allowlist is installed.
+services:
+  api:
+    networks:
+      private: {}
+      egress:
+        ipv4_address: 172.30.96.2
+networks:
+  egress:
+    ipam:
+      config: [{subnet: 172.30.96.0/29}]

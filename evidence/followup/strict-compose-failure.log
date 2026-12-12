@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/mnt/8TB1/tim/gigglebyte/ofc-qualification/scripts/deployment_trial.py", line 570, in <module>
+    main()
+  File "/mnt/8TB1/tim/gigglebyte/ofc-qualification/scripts/deployment_trial.py", line 215, in main
+    compose("--profile", "maintenance", "run", "--rm", "-T", "migrate")
+  File "/mnt/8TB1/tim/gigglebyte/ofc-qualification/scripts/deployment_trial.py", line 167, in compose
+    raise RuntimeError("Compose " + str(cmd) + " failed: " + p.stderr[-3000:])
+RuntimeError: Compose ('--profile', 'maintenance', 'run', '--rm', '-T', 'migrate') failed:  Network ofc-trial-254754fc_private  Creating
+ Network ofc-trial-254754fc_private  Created
+exec /usr/local/bin/python: operation not permitted
+
+

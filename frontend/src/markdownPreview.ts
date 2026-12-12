@@ -17,7 +17,7 @@ function inlineFormat(text: string): string {
   s = s.replace(/_([^_]+)_/g, "<em>$1</em>");
   s = s.replace(
     /\[([^\]]+)\]\(([^)]+)\)/g,
-    '<a href="$2" rel="noreferrer">$1</a>',
+    "$1",
   );
   return s;
 }

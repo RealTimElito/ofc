@@ -1,0 +1,3 @@
+LibreOffice 26.8.3.1 680(Build:1)
+
+convert /evidence/representative.docx as a Writer document -> /evidence/representative.pdf using filter : writer_pdf_Export

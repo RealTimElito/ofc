@@ -1,0 +1,19 @@
+{
+  "api": {
+    "image": "ofc-api:f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+    "image_id": "sha256:55f92aecb477c16196e57b33ccb2ba4ac44d351b21cff4ab248d0a37474dc7d7",
+    "counts": {
+      "LOW": 69,
+      "HIGH": 47,
+      "MEDIUM": 60,
+      "UNKNOWN": 17
+    },
+    "fixable_high_critical": []
+  },
+  "ui": {
+    "image": "ofc-ui:f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+    "image_id": "sha256:a096b6633dd38aa683fa8f6b06739ced41a961c2eb7c15619f3aef40dda1fd36",
+    "counts": {},
+    "fixable_high_critical": []
+  }
+}

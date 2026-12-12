@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "filesystem": "300 MiB disposable tmpfs",
+  "allocated_pressure_mib": 80,
+  "readiness_under_pressure": 503,
+  "readiness_after_cleanup": 200,
+  "sqlite_integrity": "ok",
+  "host": "spock",
+  "image": "ofc-api:f3d881cc31ae80472bb199239b49f8186d7c0eb6",
+  "production_security_profile": false,
+  "reason": "no-new-privileges host failure; application filesystem diagnostic only"
+}

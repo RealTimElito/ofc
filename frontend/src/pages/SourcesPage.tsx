@@ -111,7 +111,7 @@ export default function SourcesPage() {
     setBusy(true);
     setError(null);
     try {
-      await api.pruneDocumentStubs();
+      await api.pruneDocumentStubs(stubDocs.map(d => d.id));
       setSelectedDocIds(new Set());
       await load();
     } catch (err) {
