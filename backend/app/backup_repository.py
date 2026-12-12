@@ -9,6 +9,7 @@ import fcntl
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import resource
@@ -156,35 +157,9 @@ def store_object(repository, source, key, staging):
     }
 
 
-def backup(repository, key_file):
-    started = time.monotonic()
-    repository = Path(repository).resolve()
-    settings = get_settings()
+def capture_objects(repository, prior, key, settings):
     root = settings.ofc_data_dir.resolve()
-    if repository.is_relative_to(root):
-        raise ValueError("Repository must be outside application storage")
-    repository.mkdir(mode=0o700, parents=True, exist_ok=True)
-    repository.chmod(0o700)
-    for name in ("objects", "points"):
-        path = repository / name
-        if path.is_symlink():
-            raise ValueError("Invalid repository directory")
-        path.mkdir(mode=0o700, exist_ok=True)
-        path.chmod(0o700)
-    sync_directory(repository)
-    sync_directory(repository.parent)
-    key = read_key(key_file)
-    lock_path = repository / "LOCK"
-    if lock_path.is_symlink():
-        raise ValueError("Invalid repository lock")
-    with lock_path.open("a+b") as lock, ExitStack() as stack:
-        lock_path.chmod(0o600)
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        current = repository / "CURRENT"
-        prior = {}
-        if current.exists():
-            regular(current)
-            prior = load_point(repository, current.read_text().strip(), key)["files"]
+    with ExitStack() as stack:
         # Only the small DB snapshot is plaintext staging, on the live DB volume.
         local = Path(
             stack.enter_context(
@@ -252,12 +227,79 @@ def backup(repository, key_file):
                 fd.close()
             with snapshot.open("rb") as db:
                 files["db/ofc.sqlite3"] = store_object(repository, db, key, staging)
+            return files, {
+                "snapshot_epoch": captured,
+                "copy_completed_epoch": time.time(),
+                "elapsed_seconds": time.monotonic() - locked,
+                "writer_lock_seconds": lock_seconds,
+                "file_descriptor_limits": descriptors,
+                "copied_assets": len(new_files),
+                "reused_assets": len(files) - 1 - len(new_files),
+                "copied_asset_bytes": copied_bytes,
+                "database_bytes": files["db/ofc.sqlite3"]["bytes"],
+            }
+        finally:
+            for fd in opened:
+                fd.close()
+
+
+def backup(repository, key_file, *, refresh_after_seconds=300):
+    if not math.isfinite(refresh_after_seconds) or refresh_after_seconds <= 0:
+        raise ValueError("Capture refresh interval must be positive and finite")
+    started = time.monotonic()
+    repository = Path(repository).resolve()
+    settings = get_settings()
+    root = settings.ofc_data_dir.resolve()
+    if repository.is_relative_to(root):
+        raise ValueError("Repository must be outside application storage")
+    repository.mkdir(mode=0o700, parents=True, exist_ok=True)
+    repository.chmod(0o700)
+    for name in ("objects", "points"):
+        path = repository / name
+        if path.is_symlink():
+            raise ValueError("Invalid repository directory")
+        path.mkdir(mode=0o700, exist_ok=True)
+        path.chmod(0o700)
+    sync_directory(repository)
+    sync_directory(repository.parent)
+    key = read_key(key_file)
+    lock_path = repository / "LOCK"
+    if lock_path.is_symlink():
+        raise ValueError("Invalid repository lock")
+    with lock_path.open("a+b") as lock:
+        lock_path.chmod(0o600)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        current = repository / "CURRENT"
+        prior = {}
+        if current.exists():
+            regular(current)
+            prior = load_point(repository, current.read_text().strip(), key)["files"]
+        original_objects = {r["object"] for rel, r in prior.items() if rel != "db/ofc.sqlite3"}
+        history = []
+        for _ in range(3):
+            files, capture = capture_objects(repository, prior, key, settings)
+            capture["selected_for_publication"] = (
+                capture["elapsed_seconds"] <= refresh_after_seconds
+            )
+            history.append(capture)
+            if capture["selected_for_publication"]:
+                break
+            # The next fixed DB/asset capture reuses the already durable objects.
+            # Never publish an old capture merely because its bulk copy completed.
+            prior = files
+        else:
+            raise ValueError(
+                "No fresh recovery point after three captures; previous point preserved"
+            )
+        with tempfile.TemporaryDirectory(prefix=".ofc-objects-", dir=repository) as scratch:
+            staging = Path(scratch)
             point = uuid.uuid4().hex
             manifest = {
                 "format": "OFC-OBJECTS-1",
                 "point": point,
                 "original_root": str(root),
-                "snapshot_epoch": captured,
+                "snapshot_epoch": capture["snapshot_epoch"],
+                "capture_history": history,
                 "files": files,
             }
             data = json.dumps(manifest, sort_keys=True).encode()
@@ -272,7 +314,7 @@ def backup(repository, key_file):
             target = point_path(repository, point)
             os.link(temporary, target)
             sync_directory(target.parent)
-            restorable = time.time()  # All referenced objects and the manifest are durable.
+            restorable = time.time()
             pointer = staging / "current"
             with pointer.open("x") as out:
                 pointer.chmod(0o600)
@@ -281,24 +323,31 @@ def backup(repository, key_file):
                 os.fsync(out.fileno())
             os.replace(pointer, current)
             sync_directory(repository)
+            reused = sum(
+                r["object"] in original_objects
+                for rel, r in files.items()
+                if rel != "db/ofc.sqlite3"
+            )
             return {
                 "operation": "repository_backup",
                 "point": point,
-                "snapshot_epoch": captured,
+                "snapshot_epoch": capture["snapshot_epoch"],
+                "capture_passes": history,
+                "capture_refresh_after_seconds": refresh_after_seconds,
                 "independently_restorable_epoch": restorable,
                 "current_published_epoch": time.time(),
                 "seconds": time.monotonic() - started,
-                "writer_lock_seconds": lock_seconds,
+                "writer_lock_seconds": capture["writer_lock_seconds"],
+                "total_writer_lock_seconds": sum(c["writer_lock_seconds"] for c in history),
                 "asset_count": len(files) - 1,
-                "file_descriptor_limits": descriptors,
-                "copied_assets": len(new_files),
-                "reused_assets": len(files) - 1 - len(new_files),
-                "copied_asset_bytes": copied_bytes,
+                "file_descriptor_limits": capture["file_descriptor_limits"],
+                "copied_assets": len(files) - 1 - reused,
+                "reused_assets": reused,
+                "copied_asset_operations": sum(c["copied_assets"] for c in history),
+                "copied_asset_bytes": sum(c["copied_asset_bytes"] for c in history),
+                "copied_database_bytes": sum(c["database_bytes"] for c in history),
                 "database_bytes": files["db/ofc.sqlite3"]["bytes"],
             }
-        finally:
-            for fd in opened:
-                fd.close()
 
 
 def restore(repository, point, destination, key_file, max_bytes=128 * 1024**3, max_files=100000):
@@ -372,12 +421,15 @@ def main():
     parser.add_argument("repository", type=Path)
     parser.add_argument("--key-file", required=True)
     parser.add_argument("--point")
+    parser.add_argument("--refresh-after-seconds", type=float, default=300)
     parser.add_argument("--destination", type=Path)
     parser.add_argument("--max-bytes", type=int, default=128 * 1024**3)
     parser.add_argument("--max-files", type=int, default=100000)
     args = parser.parse_args()
     if args.operation == "backup":
-        result = backup(args.repository, args.key_file)
+        result = backup(
+            args.repository, args.key_file, refresh_after_seconds=args.refresh_after_seconds
+        )
     else:
         if args.destination is None:
             parser.error("Restore requires --destination")

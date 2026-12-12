@@ -225,3 +225,97 @@ except ValueError as error:
     else:
         assert result["passed"]
         assert (vault / "CURRENT").read_text().strip() != previous["point"]
+
+
+def test_slow_copy_recaptures_edits_and_new_assets_before_first_publication(
+    app_env, tmp_path, monkeypatch
+):
+    import time as clock
+    from types import SimpleNamespace
+
+    client, _ = app_env
+    _, report = fixture(client)
+    key, vault = key_file(tmp_path), tmp_path / "vault"
+    offset = [0]
+    monkeypatch.setattr(
+        repo,
+        "time",
+        SimpleNamespace(
+            time=lambda: clock.time() + offset[0], monotonic=lambda: clock.monotonic() + offset[0]
+        ),
+    )
+    original = repo.store_object
+    changed = False
+
+    def during_copy(*args):
+        nonlocal changed
+        result = original(*args)
+        if not changed:
+            changed = True
+            upload = client.post("/api/files", files={"file": ("later.txt", b"new evidence")})
+            assert upload.status_code == 200
+            response = client.patch(
+                f"/api/reports/{report['id']}",
+                json={"version": report["version"], "body_md": "Saved during slow copy"},
+            )
+            assert response.status_code == 200
+            offset[0] += 301
+        return result
+
+    monkeypatch.setattr(repo, "store_object", during_copy)
+    point = repo.backup(vault, key)
+    first, selected = point["capture_passes"]
+    assert not first["selected_for_publication"] and selected["selected_for_publication"]
+    assert selected["copied_assets"] == 1 and selected["reused_assets"] == 1
+    assert point["copied_assets"] == 2 and point["copied_asset_operations"] == 2
+    assert point["snapshot_epoch"] == selected["snapshot_epoch"] > first["snapshot_epoch"]
+    assert len(list((vault / "points").glob("*.ofcp"))) == 1
+    manifest = repo.load_point(vault, point["point"], read_key(key))
+    assert manifest["capture_history"] == point["capture_passes"]
+    restored = tmp_path / "fresh"
+    repo.restore(vault, None, restored, key)
+    with sqlite3.connect(restored / "db/ofc.sqlite3") as db:
+        assert (
+            db.execute("select body_md from report_projects").fetchone()[0]
+            == "Saved during slow copy"
+        )
+        assert db.execute("select count(*) from uploaded_files").fetchone()[0] == 2
+        for (path,) in db.execute("select stored_path from uploaded_files"):
+            assert Path(path).is_file()
+
+
+def test_repeated_slow_captures_preserve_previous_point(app_env, tmp_path, monkeypatch):
+    import resource
+    import time as clock
+    from types import SimpleNamespace
+
+    client, _ = app_env
+    fixture(client)
+    key, vault = key_file(tmp_path), tmp_path / "vault"
+    previous = repo.backup(vault, key)
+    limits = resource.getrlimit(resource.RLIMIT_NOFILE)
+    original = repo.store_object
+    offset = [0]
+    monkeypatch.setattr(
+        repo,
+        "time",
+        SimpleNamespace(
+            time=lambda: clock.time() + offset[0], monotonic=lambda: clock.monotonic() + offset[0]
+        ),
+    )
+
+    def slow(*args):
+        result = original(*args)
+        offset[0] += 301
+        return result
+
+    monkeypatch.setattr(repo, "store_object", slow)
+    with pytest.raises(ValueError, match="three captures"):
+        repo.backup(vault, key)
+    assert offset[0] == 3 * 301
+    assert resource.getrlimit(resource.RLIMIT_NOFILE) == limits
+    assert (vault / "CURRENT").read_text().strip() == previous["point"]
+    assert len(list((vault / "points").glob("*.ofcp"))) == 1
+    assert not list(get_settings().db_path.parent.glob(".ofc-point-*"))
+    assert not list(vault.glob(".ofc-objects-*"))
+    repo.restore(vault, None, tmp_path / "preceding", key)

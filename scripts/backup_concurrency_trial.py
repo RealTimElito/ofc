@@ -372,13 +372,21 @@ def main():
                         )
                         backup["rpo_snapshot_epoch"] = backup["snapshot_epoch"]
                         completed = backup["independently_restorable_epoch"]
-                        trace = [
-                            {"event": "writer_lock_acquired", "epoch": backup["snapshot_epoch"]},
-                            {
-                                "event": "writer_lock_released",
-                                "epoch": backup["snapshot_epoch"] + backup["writer_lock_seconds"],
-                            },
-                        ]
+                        trace = []
+                        for capture in backup.get("capture_passes", [backup]):
+                            trace.extend(
+                                [
+                                    {
+                                        "event": "writer_lock_acquired",
+                                        "epoch": capture["snapshot_epoch"],
+                                    },
+                                    {
+                                        "event": "writer_lock_released",
+                                        "epoch": capture["snapshot_epoch"]
+                                        + capture["writer_lock_seconds"],
+                                    },
+                                ]
+                            )
                     else:
                         backup = json.loads(
                             backup_execute("python", "/worker.py", "backup", archive, events)
@@ -454,15 +462,22 @@ def main():
             cycle["successful_saves_during_backup"] = stats(
                 [r for r in samples if r["status"] == 200]
             )
-            acquired = next(
-                e["epoch"] for e in cycle["events"] if e["event"] == "writer_lock_acquired"
-            )
             released = next(
                 e["epoch"] for e in cycle["events"] if e["event"] == "writer_lock_released"
             )
-            cycle["writer_lock_seconds"] = released - acquired
+            intervals = [
+                (cycle["events"][i]["epoch"], cycle["events"][i + 1]["epoch"])
+                for i in range(len(cycle["events"]) - 1)
+                if cycle["events"][i]["event"] == "writer_lock_acquired"
+                and cycle["events"][i + 1]["event"] == "writer_lock_released"
+            ]
+            cycle["writer_lock_intervals"] = intervals
+            cycle["writer_lock_seconds"] = sum(end - start for start, end in intervals)
             cycle["acknowledged_saves_while_writer_locked"] = sum(
-                r["status"] == 200 and acquired <= r["start_epoch"] and r["end_epoch"] <= released
+                r["status"] == 200
+                and any(
+                    start <= r["start_epoch"] and r["end_epoch"] <= end for start, end in intervals
+                )
                 for r in samples
             )
             cycle["acknowledged_saves_after_unlock_before_backup_complete"] = sum(
