@@ -34,7 +34,7 @@ type ThemeOption = {
 type BodyView = "split" | "edit" | "preview";
 
 /** Pre-generate LLM reachability from ping /models. */
-type LlmHealth = "idle" | "checking" | "ok" | "unreachable" | "empty";
+type LlmHealth = "idle" | "checking" | "ok" | "unreachable" | "empty" | "blocked";
 
 const EMPTY_THEME: ReportTheme = {
   heading_font: null,
@@ -229,6 +229,13 @@ export default function ReportEditorPage() {
         result.model_count != null ? `${result.model_count} model(s) listed.` : null,
       );
     } catch (e) {
+      // The read-only pilot gateway intentionally blocks the model health POST.
+      // Keep this distinct from an unavailable configured model.
+      if (e instanceof Error && /\b405\b|method not allowed/i.test(e.message)) {
+        setLlmHealth("blocked");
+        setLlmHealthDetail("The pilot gateway blocks model health checks (HTTP 405); hybrid search remains disabled.");
+        return;
+      }
       setLlmHealth("unreachable");
       setLlmHealthDetail(e instanceof Error ? e.message : String(e));
     }
@@ -797,10 +804,14 @@ export default function ReportEditorPage() {
         </div>
       )}
 
-      {llmLooksDown() && (
+      {(llmLooksDown() || llmHealth === "blocked") && (
         <div className="warn-banner" role="status">
           <strong>
-            {llmHealth === "empty" ? "No LLM models listed" : "LLM endpoint unreachable"}
+            {llmHealth === "empty"
+              ? "No LLM models listed"
+              : llmHealth === "blocked"
+                ? "Model health check blocked"
+                : "LLM endpoint unreachable"}
           </strong>
           <p className="warn-banner-detail">
             {llmHealthDetail ||
