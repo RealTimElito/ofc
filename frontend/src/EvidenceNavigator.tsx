@@ -33,6 +33,7 @@ export default function EvidenceNavigator({ reportId, currentRevisionId }: {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pendingKind, setPendingKind] = useState<"citation" | "search">("search");
   const [reload, setReload] = useState(0);
   const request = useRef(0);
   const controller = useRef<AbortController | null>(null);
@@ -81,6 +82,7 @@ export default function EvidenceNavigator({ reportId, currentRevisionId }: {
     if (!metadata || (!citation && !query.trim())) return;
     cancel(); const active = request.current;
     const abort = new AbortController(); controller.current = abort;
+    setPendingKind(citation ? "citation" : "search");
     setLoading(true); setError(""); setNotice(""); setResult(null);
     try {
       const data = await authRequest<Evidence>(citation ? `${endpoint}?citation=${encodeURIComponent(citation)}` : `${endpoint}/search`,
@@ -95,14 +97,20 @@ export default function EvidenceNavigator({ reportId, currentRevisionId }: {
         throw new Error("Unexpected evidence response. Reload the selected revision.");
       }
       setResult(data);
-      // The heading is already mounted and announces the newly opened evidence to keyboard users.
-      resultsHeading.current?.focus();
+
     } catch (e) {
       if (request.current === active) {
         setResult(null); setMetadata(null); setQuery(""); setError(String(e));
       }
     } finally { if (request.current === active) setLoading(false); }
   }
+
+  useEffect(() => {
+    if (!result || loading) return;
+    // Move only after the new evidence has rendered, including for repeated opens.
+    resultsHeading.current?.focus({ preventScroll: true });
+    resultsHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [result, loading]);
 
   function useSelection() {
     const selection = window.getSelection();
@@ -126,7 +134,7 @@ export default function EvidenceNavigator({ reportId, currentRevisionId }: {
       </label>
       {revisionId !== currentRevisionId && <p role="note">You are viewing a historical revision. Approval controls above still apply to the current report revision.</p>}
       {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>Reload evidence</button></div>}
-      {loading && <p role="status">Loading frozen evidence…</p>}
+      {loading && !metadata && <p role="status">Loading frozen evidence…</p>}
       {metadata && <>
         <p>Revision {metadata.revision.number} (ID {metadata.revision.id}) · snapshot <code>{metadata.snapshot_digest}</code></p>
         <details><summary>Revision digest and validation</summary>
@@ -158,6 +166,7 @@ export default function EvidenceNavigator({ reportId, currentRevisionId }: {
       </>}
       <div aria-live="polite" aria-busy={loading}>
         <h4 ref={resultsHeading} tabIndex={-1}>{result?.mode === "direct" ? "Exact cited evidence" : "Candidate passages"}</h4>
+        {loading && metadata && <p role="status">{pendingKind === "search" ? "Searching…" : "Opening cited evidence…"}</p>}
         {result && <>
           <p>Revision {result.revision.number} · {result.mode === "direct" ? "Direct citation" : `${result.mode} search`}</p>
           {result.mode === "unavailable" ? <p>Hybrid unavailable: {result.unavailable_reason || "The verified encoder is unavailable."} Select Keyword to search.</p> :

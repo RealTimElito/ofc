@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import EvidenceNavigator from "./EvidenceNavigator";
 
@@ -47,6 +47,7 @@ function search(query = "defects Q2") {
   fireEvent.change(screen.getByLabelText("Claim to find in frozen evidence"), { target: { value: query } });
   fireEvent.click(screen.getByRole("button", { name: "Find candidate passages" }));
 }
+beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it("opens an exact citation as plain text with structured SQL values and real adjacent context", async () => {
@@ -169,3 +170,30 @@ it("does not search without a frozen revision or selection from outside the froz
   expect(screen.getByRole("status").textContent).toContain("Select text in the frozen revision");
   expect((screen.getByLabelText("Claim to find in frozen evidence") as HTMLTextAreaElement).value).toBe("");
 });
+
+ it("distinguishes a pending search from a completed empty result", async () => {
+  const pending = deferred<Response>();
+  mockFetch(path => path.endsWith("/search") ? pending.promise : undefined);
+  await open(); search("absent");
+  expect(screen.getByRole("status").textContent).toBe("Searching…");
+  expect(screen.queryByText(/No matching frozen evidence/)).toBeNull();
+  await act(async () => pending.resolve(response(evidence(47, "keyword"))));
+  expect(screen.queryByText("Searching…")).toBeNull();
+  expect(screen.getByText(/No matching frozen evidence/)).toBeTruthy();
+ });
+
+ it("positions and focuses citation evidence only after its content renders", async () => {
+  const pending = deferred<Response>();
+  mockFetch(path => path.includes("?citation=") ? pending.promise : undefined);
+  await open();
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function(this: Element) {
+    expect(this.textContent).toBe("Exact cited evidence");
+    expect(screen.getByText("query:8 · row:3 · revision 7")).toBeTruthy();
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Open citation [S3]" }));
+  expect(screen.getByRole("status").textContent).toBe("Opening cited evidence…");
+  expect(scroll).not.toHaveBeenCalled();
+  await act(async () => pending.resolve(response(evidence(47, "direct", [source]))));
+  expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
+  expect(document.activeElement).toBe(screen.getByRole("heading", {name: "Exact cited evidence"}));
+ });

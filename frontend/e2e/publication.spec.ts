@@ -34,8 +34,16 @@ test('author and independent reviewer publish only the approved revision; admin 
   await page.keyboard.press('Enter');
   await expect(evidence.getByRole('heading',{name:'Exact cited evidence',exact:true})).toBeVisible();
   await expect(evidence.locator('.evidence-passage')).toContainText('Widgets 42 count in 2026-Q4.');
+  await expect(evidence.getByRole('heading',{name:'Exact cited evidence',exact:true})).toBeInViewport();
+  await expect(evidence.locator('.evidence-passage')).toBeInViewport();
+  let releaseSearch!: () => void;
+  const searchGate = new Promise<void>(resolve => { releaseSearch = resolve; });
+  await page.route('**/evidence/search', async route => { await searchGate; await route.continue(); }, {times: 1});
   await evidence.getByLabel('Claim to find in frozen evidence').fill('Widgets 42 2026-Q4');
   await evidence.getByRole('button',{name:'Find candidate passages'}).click();
+  await expect(evidence.getByRole('status')).toHaveText('Searching…');
+  await expect(evidence.getByText(/No matching frozen evidence/)).toHaveCount(0);
+  releaseSearch();
   await expect(evidence.getByRole('heading',{name:'Candidate passage [S1]',exact:true})).toBeVisible();
   await evidence.getByRole('button',{name:'Open exact citation [S1]',exact:true}).click();
   await expect(evidence.getByRole('heading',{name:'Exact cited evidence',exact:true})).toBeVisible();
