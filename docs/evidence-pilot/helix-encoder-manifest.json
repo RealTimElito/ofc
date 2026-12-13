@@ -1,0 +1,50 @@
+{
+  "artifact_format": "safetensors",
+  "dimensions": 384,
+  "encoder": "helix-embed-local-tuned",
+  "files": {
+    "1_Pooling/config.json": {
+      "sha256": "4fef0a7e8c8ee36e74c0fad89bab60ade72324442d43f559ea219bb7c2580710",
+      "size_bytes": 90
+    },
+    "README.md": {
+      "sha256": "dcd602d2fd35c203a247304a06fec6654a12f7941b739f9221a064fe8dc3b7f0",
+      "size_bytes": 10502
+    },
+    "config.json": {
+      "sha256": "9ac5b401b1ad005e0e2c3f7dfe5d05bbb59a4368b59438cd24bc93d5baa3c280",
+      "size_bytes": 744
+    },
+    "config_sentence_transformers.json": {
+      "sha256": "b99e01e48d2856648b547b0c70a8fd8ebf0c19c433a7807f67683ed7623e5b78",
+      "size_bytes": 283
+    },
+    "model.safetensors": {
+      "sha256": "06ee95a5f852e1375f209533a19ead05d2cf219d675b5355d896e1038585c4a0",
+      "size_bytes": 90864176
+    },
+    "modules.json": {
+      "sha256": "fa7d796a215e1b2416773062891923b191fc5a4849bc44e322997433c90f459c",
+      "size_bytes": 429
+    },
+    "sentence_bert_config.json": {
+      "sha256": "3084164002c0bca01b0259c5327123803fce32e660a57feb93184ffead186fc8",
+      "size_bytes": 241
+    },
+    "tokenizer.json": {
+      "sha256": "851ca67100d372ca3ae031a6abd168f53489eebfd7d89523f35c5c9b4d372c3c",
+      "size_bytes": 711649
+    },
+    "tokenizer_config.json": {
+      "sha256": "8646525d0adef50bbbfde19b956023be4d68e28ee9ef68960eba5e60b2b10232",
+      "size_bytes": 565
+    }
+  },
+  "license_claim": "The bundled model card states Apache-2.0 for all-MiniLM-L6-v2; this is not independent verification of the locally tuned artifact or tokenizer rights.",
+  "max_sequence_length": 256,
+  "provenance": "Local untracked Helix tuned encoder directory. Byte identity captured; training provenance and redistribution review remain open.",
+  "runtime_device": "cpu",
+  "schema_version": 1,
+  "upstream_commit": "58f7f9d336f70044ae9132a894445e6122db1ed8",
+  "upstream_repository": "RealTimElito/helix"
+}

@@ -1390,4 +1390,16 @@ tr.row-stub td {
 .session-bar { padding: .6rem 1rem; border-bottom: 1px solid #444; display: flex; align-items: center; gap: 1rem; }
 .editorial-panel { margin: 1rem 0; padding: 1rem; }
 .editorial-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.evidence-navigator { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.evidence-navigator code { overflow-wrap: anywhere; }
+.evidence-navigator label { display: block; margin: .75rem 0; }
+.evidence-navigator select, .evidence-navigator textarea { display: block; max-width: 100%; }
+.frozen-revision { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); padding: 1rem; margin: 1rem 0; }
+.citation-link { display: inline; padding: 0 .2rem; text-decoration: underline; font: inherit; }
+.evidence-passage { border: 1px solid var(--line); padding: 1rem; margin: .75rem 0; }
+.evidence-passage h5 { font-size: 1rem; margin: 0; }
+.evidence-passage small { display: block; margin-top: .5rem; }
+.evidence-table { overflow-x: auto; }
+.evidence-table td, .evidence-table th { padding: .4rem; border: 1px solid var(--line); text-align: left; }
+.evidence-navigator :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 a[aria-disabled="true"] { opacity: .5; }

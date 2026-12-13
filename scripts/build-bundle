@@ -22,7 +22,8 @@ git archive --format=tar.gz HEAD > "$bundle/source.tar.gz"
 cp production.env.example compose.production.yml compose.egress.yml compose.snap.yml "$bundle/"
 mkdir -p "$bundle/docker" "$bundle/docs"
 cp docker/nginx.production.conf "$bundle/docker/"
-cp docs/*.md "$bundle/docs/"
+cp -R docs/. "$bundle/docs/"
+cp -R third_party "$bundle/"
 BUNDLE_DIR="$bundle" OFC_REVISION="$revision" "${OFC_PYTHON:-python3}" - <<'PY'
 import json,os,subprocess,hashlib
 from pathlib import Path

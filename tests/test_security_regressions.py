@@ -215,8 +215,16 @@ def test_shared_archive_rechecks_transitive_sources(app_env):
         ).status_code
         == 200
     )
+    dependent = c.get(f"/api/reports/{dependent['id']}").json()
+    revision_path = (
+        f"/api/reports/{dependent['id']}/revisions/{dependent['current_revision_id']}/evidence"
+    )
+    assert c.get(revision_path).status_code == 200
+    assert c.post(revision_path + "/search", json={"query": "Widgets"}).json()["candidates"] == []
     login(c)
     assert c.delete(f"/api/admin/shares/{grant}").status_code == 200
     login(c, "outsider", 3)
     assert c.get("/api/documents").status_code == 403
     assert c.get(f"/api/reports/{dependent['id']}/evidence").status_code == 403
+    assert c.get(revision_path).status_code == 403
+    assert c.post(revision_path + "/search", json={"query": "Widgets"}).status_code == 403

@@ -1,4 +1,5 @@
 import json
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -145,3 +146,30 @@ def publish(report_id: int, body: Transition, db=Depends(get_db)):
         "revision": report.current_revision_id,
         "document_id": doc.id,
     }
+
+
+class EvidenceSearch(BaseModel):
+    query: str = Field(min_length=1, max_length=1000)
+    mode: Literal["keyword", "hybrid"] = "keyword"
+
+
+@router.get("/reports/{report_id}/revisions/{revision_id}/evidence")
+def revision_evidence(
+    report_id: int, revision_id: int, citation: str | None = None, db=Depends(get_db)
+):
+    from app.services.evidence_search import CITATION, retrieve
+
+    if citation is not None and not CITATION.fullmatch(citation):
+        raise HTTPException(422, "Invalid citation")
+    return retrieve(db, report_id, revision_id, citation=citation)
+
+
+@router.post("/reports/{report_id}/revisions/{revision_id}/evidence/search")
+def search_revision_evidence(
+    report_id: int, revision_id: int, body: EvidenceSearch, db=Depends(get_db)
+):
+    from app.services.evidence_search import retrieve
+
+    if not body.query.strip():
+        raise HTTPException(422, "Enter a claim to search")
+    return retrieve(db, report_id, revision_id, query=body.query, mode=body.mode)
