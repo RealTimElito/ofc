@@ -231,7 +231,8 @@ export default function ReportEditorPage() {
     } catch (e) {
       // The read-only pilot gateway intentionally blocks the model health POST.
       // Keep this distinct from an unavailable configured model.
-      if (e instanceof Error && /\b405\b|method not allowed/i.test(e.message)) {
+      const status = e instanceof Error ? (e as Error & { status?: number }).status : undefined;
+      if (status === 405 || (e instanceof Error && /\b405\b|method not allowed/i.test(e.message))) {
         setLlmHealth("blocked");
         setLlmHealthDetail("The pilot gateway blocks model health checks (HTTP 405); hybrid search remains disabled.");
         return;
