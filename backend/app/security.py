@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import re
 import secrets
 import time
 import uuid
@@ -155,6 +156,11 @@ def require_action(request, p):
     if p.project_id is None:
         raise HTTPException(409, "Select a project first")
     if method in ("GET", "HEAD"):
+        return
+    # Bounded read-only search uses POST so claim text never enters URLs/logs.
+    if method == "POST" and re.fullmatch(
+        r"/api/reports/[0-9]+/revisions/[0-9]+/evidence/search", path
+    ):
         return
     if path.endswith("/approve"):
         if p.role not in ("admin", "reviewer"):

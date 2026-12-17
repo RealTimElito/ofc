@@ -1,19 +1,17 @@
 import { useEffect, useState } from "react";
 import { api, authRequest, ReportProject } from "./api";
+import EvidenceNavigator from "./EvidenceNavigator";
 
-type Evidence = { snapshot: { sources?: { citation: string; locator: string; text: string }[] }; validation: { ok: boolean; issues: { message: string }[]; checks_run: string[]; limitations: string[] } };
 export default function EditorialPanel({ report, onChange }: { report: ReportProject; onChange: (report: ReportProject) => void }) {
-  const [evidence, setEvidence] = useState<Evidence | null>(null);
-  const [history, setHistory] = useState<{id:number;number:number;author_id:number;body_md:string;digest:string}[]>([]);
   const [resolution, setResolution] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [role, setRole] = useState("");
-  useEffect(() => { void authRequest<{role: string}>("/api/auth/me").then(r => setRole(r.role)); }, []);
   useEffect(() => {
-    void authRequest<typeof history>(`/api/reports/${report.id}/revisions`).then(setHistory).catch(e => setError(String(e)));
-    void authRequest<Evidence>(`/api/reports/${report.id}/evidence`).then(setEvidence).catch(e => setError(String(e)));
-  }, [report.id, report.version, report.editorial_status]);
+    const abort = new AbortController();
+    void authRequest<{role: string}>("/api/auth/me", { signal: abort.signal }).then(r => { if (!abort.signal.aborted) setRole(r.role); }).catch(e => { if (!abort.signal.aborted) setError(String(e)); });
+    return () => abort.abort();
+  }, []);
   async function transition(action: string) {
     setBusy(true); setError("");
     try {
@@ -32,12 +30,6 @@ export default function EditorialPanel({ report, onChange }: { report: ReportPro
     </div>
     {(role === "reviewer" || role === "admin") && <label>Qualitative review notes<textarea aria-label="Qualitative review notes" value={resolution} onChange={e => setResolution(e.target.value)} placeholder="Record how you resolved qualitative claims. A different reviewer must approve." /></label>}
     {error && <p role="alert">{error}</p>}
-    <details><summary>Revision history</summary>{history.map(r => <details key={r.id}><summary>Revision {r.number} · author {r.author_id}</summary><pre>{r.body_md}</pre><small>Digest: {r.digest}</small></details>)}</details>
-    <details><summary>Evidence and validation</summary>
-      {evidence?.validation.issues.map((issue, i) => <p role="status" key={i}>{issue.message}</p>)}
-      <p>{evidence?.validation.checks_run.join(", ")}</p>
-      {evidence?.validation.limitations.map((text, i) => <p key={i}>{text}</p>)}
-      {evidence?.snapshot.sources?.map(s => <article key={s.citation}><strong>[{s.citation}] {s.locator}</strong><pre>{s.text}</pre></article>)}
-    </details>
+    <EvidenceNavigator key={`${report.id}:${report.current_revision_id}:${report.version}`} reportId={report.id} currentRevisionId={report.current_revision_id} />
   </section>;
 }

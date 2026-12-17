@@ -140,7 +140,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* ignore */
     }
-    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+    const error = new Error(typeof detail === "string" ? detail : JSON.stringify(detail)) as Error & {
+      status?: number;
+    };
+    error.status = res.status;
+    throw error;
   }
   if (res.status === 204) return undefined as T;
   const ct = res.headers.get("content-type") || "";
